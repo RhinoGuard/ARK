@@ -1,5 +1,11 @@
 # KDF Contract-Gate Handoff Report
 
+## S-08 update — Issue #38 findings
+
+The focused follow-up branch `codex/s08-kdf-review-findings` is based on the current PR #35 branch. It removes ordinary equality from `HkdfIkm` and adds a compile-fail doctest, bounds HKDF salt to 64 bytes with a regression test, and enables the upstream Argon2 `zeroize` feature. The pinned HKDF/HMAC/SHA-256 versions provide no zeroize feature, and the Argon2 memory-block array is not fully wiped by the upstream implementation; the contract now records those limits. This update is not yet CI-validated or independently reviewed.
+
+The calibration workflow also has a branch-scoped push trigger for this follow-up, addressing the reviewer-identified limitation that `workflow_dispatch` cannot be used until its workflow file exists on the default branch. The workflow retains raw outputs and now uses three warm-ups and fifteen timed samples per profile; hosted-runner results still do not replace constrained-hardware or peak-RSS measurements.
+
 **Repository:** `RhinoGuard/ARK`  
 **S-07:** [Issue #37 — Finalize Crypto/KDF candidate and close remaining evidence gates](https://github.com/RhinoGuard/ARK/issues/37)  
 **Delivery PR:** [#35 — security(crypto): close remaining KDF contract gates](https://github.com/RhinoGuard/ARK/pull/35)  

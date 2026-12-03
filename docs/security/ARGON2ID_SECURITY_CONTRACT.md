@@ -111,6 +111,13 @@ This contract supports:
 - explicit salt generation responsibility and persisted-salt reuse semantics;
 - zeroizing derived output.
 
+The crate enables Argon2 0.5's upstream `zeroize` feature. This clears selected
+intermediate values, but the upstream Argon2 memory-block array is dropped
+without an explicit wipe in the locked implementation. HKDF/HMAC/SHA-256
+intermediates also lack upstream zeroize features in the pinned versions. These
+limits mean ARK does not guarantee that all secret-derived process memory or
+copies are erased; caller inputs remain caller-owned.
+
 It does not implement or claim:
 
 - an OS CSPRNG call or secure salt generation in the current repository;

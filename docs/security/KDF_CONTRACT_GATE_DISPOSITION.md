@@ -7,14 +7,26 @@
 - Current PR state at S-07 refresh: open, Ready for Review, base `fix/crypto-kdf-production-api-boundary`; not merged.
 - This record is an implementation/evidence disposition, not independent security approval or merge authorization.
 
+## S-08 security finding follow-up (Issue #40)
+
+The focused follow-up branch is based on the live PR #35 branch. It addresses three findings from Issue #38:
+
+| Finding | Change | Evidence | Remaining condition |
+|---|---|---|---|
+| F-28-01 | Removed `PartialEq`/`Eq` from `HkdfIkm`. | Compile-fail doctest rejects equality on the wrapper. | CI and independent review on the new head. |
+| F-28-02 | Enabled Argon2 0.5's upstream `zeroize` feature. Pinned HKDF/HMAC/SHA-256 dependencies expose no `zeroize` feature; docs now record that Argon2's full memory-block array and HKDF/HMAC temporaries are not guaranteed wiped. | `crates/ark-crypto/Cargo.toml`; upstream manifests and implementation; CI feature compilation. | CI and independent review; residual memory-clearing limitation remains explicit. |
+| F-28-04 | Added a 64-byte maximum for optional HKDF salt and a fieldless error. | Public API boundary test covers 64 bytes, 65 bytes, and empty salt. | CI and independent review. |
+
+No equality operation, dependency guarantee, or full-memory zeroization claim is inferred beyond this evidence.
+
 ## 1. CCB disposition
 
 | Gate | Disposition in this branch | Evidence | Remaining condition |
 |---|---|---|---|
 | CCB-01 / CCB-06 — IKM trust and provenance | Contract clarified; regression test demonstrates length validation is not entropy validation. | `HKDF_DOMAIN_SEPARATION_CONTRACT.md`; `hkdf_ikm_length_validation_does_not_claim_entropy`. | Caller provenance must be enforced by future credential/key-lifecycle owner; independent review. |
-| CCB-02 — Six HKDF purposes | Exact labels and intended roles documented; test locks all six byte labels and checks distinct derivations. | `HKDF_DOMAIN_SEPARATION_CONTRACT.md`; `hkdf_registered_purpose_registry_is_stable`. | Explicit Crypto-owner acceptance of the six purpose semantics is not yet recorded. Existing E-03 comment on Issue #17 confirms the Core-to-Crypto boundary, not the six-purpose registry. Independent review remains. |
+| CCB-02 — Six HKDF purposes | Crypto owner accepts all six canonical labels, semantics, and compatibility rules; test locks all six byte labels and checks distinct derivations. | `HKDF_DOMAIN_SEPARATION_CONTRACT.md`; `hkdf_registered_purpose_registry_is_stable`; S-08 follow-up PR decision record. | Independent review remains. |
 | CCB-03 — CSPRNG, salt, key generation | Ownership boundary clarified: `ark-crypto` validates/derives only; future credential lifecycle obtains OS CSPRNG bytes, persists salt, and reuses stored salt on unlock. API docs corrected to say the KDF does not generate randomness. | `ARGON2ID_SECURITY_CONTRACT.md`; updated `derive_kek` docs; Crypto-owner E-03 comment on Issue #17 confirms the boundary. | No credential-lifecycle service exists, so no OS RNG integration is implemented. Tracked by [Issue #31](https://github.com/RhinoGuard/ARK/issues/31). |
-| CCB-04 — Argon2 calibration | Reproducible six-profile harness and manual Windows/Linux/macOS workflow added. | `crates/ark-crypto/benches/argon2id_calibration.rs`; `.github/workflows/argon2id-calibration.yml`. | Workflow still needs to be dispatched; artifacts, representative constrained-hardware evidence, concurrency pressure, and process peak-RSS measurements remain outstanding. [Issue #34](https://github.com/RhinoGuard/ARK/issues/34). |
+| CCB-04 — Argon2 calibration | Reproducible six-profile harness and Windows/Linux/macOS workflow added; scoped push trigger permits pre-merge branch runs. | `crates/ark-crypto/benches/argon2id_calibration.rs`; `.github/workflows/argon2id-calibration.yml`. | Cross-platform run artifacts, representative constrained-hardware evidence, concurrency pressure, and process peak-RSS measurements remain outstanding until runs finish and evidence is reviewed. [Issue #34](https://github.com/RhinoGuard/ARK/issues/34). |
 | CCB-05 — Service-level sanitized errors | Explicitly deferred; current workspace has no service/auth/session/broker boundary. Existing KDF errors are fieldless and static. | `ARGON2ID_SECURITY_CONTRACT.md`; `HKDF_DOMAIN_SEPARATION_CONTRACT.md`. | Implement mapping when service exists; [Issue #32](https://github.com/RhinoGuard/ARK/issues/32). |
 | CCB-07 — Persisted KDF metadata and migration | Explicitly deferred; no storage or credential-record subsystem exists. No speculative persistence format added. | `ARGON2ID_SECURITY_CONTRACT.md`. | Storage owner must define authenticated metadata, versioning, migration, and rollback behavior; [Issue #33](https://github.com/RhinoGuard/ARK/issues/33). |
 
@@ -66,7 +78,7 @@ This branch does not implement or claim OS CSPRNG salt generation, credential pe
 
 ## 6. Human review required
 
-- [ ] Crypto owner explicitly confirms the CCB-02 six-purpose registry semantics and compatibility contract.
+- [x] Crypto owner explicitly confirms the CCB-02 six-purpose registry semantics and compatibility contract (contract and S-08 follow-up PR).
 - [x] Crypto owner confirms the CCB-03 salt-generation ownership split in the E-03 comment on Issue #17.
 - [ ] Independent reviewer approves the KDF API/docs/tests and RNG ownership boundary.
 - [ ] CI passes on the latest documentation-only PR #35 head. Run #45645080815 passed on `87a6c43` (6/6 jobs), before the final Markdown evidence refresh.

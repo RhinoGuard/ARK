@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-argon2 = "0.5"
+argon2 = { version = "0.5", features = ["zeroize"] }
 hkdf = "0.12"
 sha2 = "0.10"
 zeroize = { version = "1.7", features = ["derive"] }
