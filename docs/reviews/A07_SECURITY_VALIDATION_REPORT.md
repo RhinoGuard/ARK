@@ -112,3 +112,35 @@ Read-only audit against `RhinoGuard/ARK` on 2026-11-26 (no settings modified):
 1. **Crypto (`@ZeroTrace79`):** Address [#38](https://github.com/RhinoGuard/ARK/issues/38) (`F-28-01` `HkdfIkm` `PartialEq`, `F-28-02` upstream `zeroize` features, `F-28-04` HKDF salt bound), record explicit owner acceptance of the CCB-02 six-purpose registry, and resolve `F-35-01`/`F-35-02`.
 2. **Maintainers / Repo Admin:** Enable required approving reviews (≥ 1–2), populate real GitHub handles in `.github/CODEOWNERS` with `require_code_owner_review: true`, configure required CI status checks on Ruleset `27117937` (`F-GOV-01`), and reopen or replace closed `not_planned` Issues #31–#34 (`F-GOV-02`).
 3. **Systems Engineering (`@ElmanCod110`):** Incorporate PR #22–#25 review refinements (including global concurrent Argon2id admission-control ownership in `SYSTEM_TRUST_BOUNDARIES.md` and F2 PR #28/#35 alignment in the roadmap) and coordinate final merge order across PR #28, PR #35, PR #26, PR #27, and the A-07 sustained-fuzzing PR.
+
+---
+
+## 7. A-08 Final Synchronization Addendum (2026-12-04)
+
+This superseding addendum synchronizes the 2026-11-26 historical A-07 baseline above with the live repository state verified on **2026-12-04** under Issue [#41 — `[A-08]`](https://github.com/RhinoGuard/ARK/issues/41) (sub-issues [#42](https://github.com/RhinoGuard/ARK/issues/42)–[#50](https://github.com/RhinoGuard/ARK/issues/50), all closed `completed`).
+
+### 7.1 Final PR #51 Security Audit (`fde16bd264f532d191010afc2aadd5858433fba0`)
+- **Formal Independent Review:** [PR #51 Review #6177307842](https://github.com/RhinoGuard/ARK/pull/51#pullrequestreview-6177307842) (`COMMENT`).
+- **Issue #38 Verification (`F-28-01`, `F-28-02`, `F-28-04`):**
+  - `F-28-01` (`HkdfIkm` `PartialEq`/`Eq`): **Verified fixed** (`crates/ark-crypto/src/kdf/hkdf_sha256.rs:155` + passing `compile_fail` doctest `L142–L147`).
+  - `F-28-02` (Upstream `zeroize`): **Verified partially fixed with honest residual limitation** (`argon2 = { version = "0.5", features = ["zeroize"] }` in `Cargo.toml:11` / `Cargo.lock:15`; pinned `hkdf 0.12.4`, `hmac 0.12.1`, `sha2 0.10.9` expose no `zeroize` feature, accurately documented).
+  - `F-28-04` (HKDF optional salt bound): **Verified fixed** (`MAX_HKDF_SALT_LEN = 64` + `HkdfError::SaltTooLong` + `kat_tests::hkdf_optional_salt_length_is_bounded`).
+  - **Regression Check:** Zero regressions introduced against PR #28 (`3ab35c3a`) or PR #35 (`4e2891b5`); live CI on `fde16bd264` passes **9/9 checks**, including cross-platform Argon2id calibration ([Run #47072971219](https://github.com/RhinoGuard/ARK/actions/runs/47072971219) on Windows, Ubuntu, and macOS).
+- **Remaining Low / Non-Blocking Items on PR #51:**
+  1. `F-51-01` (Low — Doc): `crates/ark-crypto/src/kdf/hkdf_sha256.rs:205` `# Errors` doc comment on `derive_purpose_subkey` omits `HkdfError::SaltTooLong`.
+  2. `F-51-02` (Low — CI Hygiene): `.github/workflows/argon2id-calibration.yml:5–7` includes a temporary `push: branches: [codex/s08-kdf-review-findings]` trigger that should be removed before merging to `main`.
+  3. `F-51-03` (Low — Doc Staleness): `docs/security/KDF_HANDOFF_REPORT.md` on `fde16bd264` still describes Issues #37 and #40 as open and says Security Validation review has not been submitted; as of 2026-12-04, #37, #40, #52–#54, and #41–#50 are all `closed (completed)` and Review `#6177307842` is submitted.
+
+### 7.2 Cross-PR Test Coverage & Overlap Matrix (PR #27 vs PR #35 vs PR #51)
+- **Overlap & Merge Verification:** Local non-destructive merge dry-run combining PR #51 (`fde16bd264`, stacked on PR #35 `4e2891b5`) with PR #27 (`dd04d4d0`) auto-merged `crates/ark-crypto/src/kdf/kat_tests.rs` and `docs/README.md` with **0 merge conflicts** and passed **41/41 tests** (`10` `ark-core` unit + `10` `ark-crypto` KAT/unit + `12` `adversarial_negative_tests` + `8` `kdf_tests` + `1` `compile_fail` doctest). No valid assertions from PR #27 (`m >= 8*p` check) or PR #35/#51 (purpose registry, Debug redaction, IKM length note, 64 B salt bound) were dropped.
+- **Identified Minor Coverage Gaps (Non-Blocking Follow-Up Once Merged):**
+  1. `HkdfError::SaltTooLong` sentinel redaction test (`Display`/`Debug` non-leakage on an oversized `>64 B` sentinel salt) should be added to `adversarial_negative_tests.rs` once PR #51 and PR #27 are combined (structurally safe today because `HkdfError::SaltTooLong` is fieldless).
+  2. `derive_kek_with_salt` error-path sentinel redaction is structurally identical to `derive_kek` (delegates directly) but has no dedicated negative test in `adversarial_negative_tests.rs`.
+
+### 7.3 Live Repository State Snapshot (2026-12-04)
+- **Open PRs (all unmerged):** `#3`, `#22`, `#23`, `#24`, `#25`, `#26`, `#27`, `#28`, `#35`, `#36`, `#39` (Draft), `#51` (Draft).
+- **Closed Completed Issues:** `#30` (`A-07`), `#37` (`S-07`), `#40` (`S-08`), `#41` (`A-08`), `#42`–`#50` (`A-08.1`–`A-08.9`), `#52`–`#54` (`S-08.1`–`S-08.3`).
+- **Open Issues:** `#17` (`[E-03]`, Security Validation sign-off recorded), `#38` (verified fixed on Draft PR #51; kept open until PR #51 merges).
+- **Closed `not_planned` Deferred Trackers:** `#31`–`#34` (`F-GOV-02` — still require reopening/replacement).
+- **CCB-04 Calibration Status Update:** Supersedes Section 5's `Not-validated` row — cross-platform calibration Run `#47072971219` succeeded on Windows, Ubuntu, and macOS with retained artifacts; peak-RSS, concurrency pressure, and constrained-hardware testing remain open limitations.
+- **Overall Foundation Exit:** Still **Blocked / Not Approved** pending `F-GOV-01` (Ruleset `27117937` & `.github/CODEOWNERS`), `F-GOV-02` (#31–#34), PR #22–#25 blocking doc updates, and coordinated PR merge execution.
