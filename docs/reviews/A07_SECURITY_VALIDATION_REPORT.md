@@ -131,8 +131,30 @@ This superseding addendum synchronizes the 2026-11-26 historical A-07 baseline a
   2. `F-51-02` (Low — CI Hygiene): `.github/workflows/argon2id-calibration.yml:5–7` includes a temporary `push: branches: [codex/s08-kdf-review-findings]` trigger that should be removed before merging to `main`.
   3. `F-51-03` (Low — Doc Staleness): `docs/security/KDF_HANDOFF_REPORT.md` on `fde16bd264` still describes Issues #37 and #40 as open and says Security Validation review has not been submitted; as of 2026-12-04, #37, #40, #52–#54, and #41–#50 are all `closed (completed)` and Review `#6177307842` is submitted.
 
-### 7.2 Cross-PR Test Coverage & Overlap Matrix (PR #27 vs PR #35 vs PR #51)
-- **Overlap & Merge Verification:** Local non-destructive merge dry-run combining PR #51 (`fde16bd264`, stacked on PR #35 `4e2891b5`) with PR #27 (`dd04d4d0`) auto-merged `crates/ark-crypto/src/kdf/kat_tests.rs` and `docs/README.md` with **0 merge conflicts** and passed **41/41 tests** (`10` `ark-core` unit + `10` `ark-crypto` KAT/unit + `12` `adversarial_negative_tests` + `8` `kdf_tests` + `1` `compile_fail` doctest). No valid assertions from PR #27 (`m >= 8*p` check) or PR #35/#51 (purpose registry, Debug redaction, IKM length note, 64 B salt bound) were dropped.
+### 7.2 Cross-PR Test Coverage, Exact SHAs & `kat_tests.rs` Merge Proof (PR #27 + PR #35 + PR #51)
+- **Exact Merged SHAs Tested (2026-12-05, `rustc 1.100.0` / `stable-x86_64-pc-windows-gnu`):**
+  - Common base (PR #28): `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9` (`fix/crypto-kdf-production-api-boundary`)
+  - PR #35 (ancestor of PR #51): `4e2891b5358a78bfb8e17ac9f2f9a87244e567ce` (`feat/crypto-kdf-contract-gates`)
+  - PR #51 (Crypto tip): `fde16bd264f532d191010afc2aadd5858433fba0` (`codex/s08-kdf-review-findings`)
+  - PR #26 (ancestor of PR #27): `52199228ce18a8231b517eed909501d7f65d07ad` (`feat/security-validation-kdf-fuzz-integration`)
+  - PR #27 (Validation tip): `dd04d4d03f9a915faec8ffc96b356fd01febf68f` (`fix/kdf-negative-test-hardening`)
+- **Reproduction Commands:**
+  ```bash
+  git checkout --detach fde16bd264f532d191010afc2aadd5858433fba0
+  git merge --no-commit --no-ff dd04d4d03f9a915faec8ffc96b356fd01febf68f
+  cargo test --workspace --all-features --locked
+  ```
+- **How `kat_tests.rs` Overlap Resolved Cleanly (0 Conflicts):**
+  - From common base `3ab35c3a`, the two branches edit **disjoint line ranges** separated by ~90 unchanged lines:
+    1. PR #35 + PR #51 modify `@@ -26,8 +26,9 @@` (adding `MAX_HKDF_SALT_LEN` import) and `@@ -237,6 +238,91 @@` (inserting 4 new tests: `hkdf_registered_purpose_registry_is_stable`, `kdf_secret_wrappers_redact_debug_output`, `hkdf_ikm_length_validation_does_not_claim_entropy`, `hkdf_optional_salt_length_is_bounded` **before** `kdf_boundary_and_error_path_regression_suite`).
+    2. PR #27 modifies `@@ -329,5 +415,22 @@` (appending the 17-line RFC 9106 structural lower-bound check `memory_kib: 31, lanes: 4 -> Err(Argon2Error::InvalidParameters)` **at the end** of `kdf_boundary_and_error_path_regression_suite`).
+  - Git's 3-way merge auto-merged `crates/ark-crypto/src/kdf/kat_tests.rs` and `docs/README.md` with **0 conflicts** and **0 dropped assertions**.
+- **Combined 41-Test Execution Summary (`cargo test --workspace --all-features --locked`):**
+  - `ark-core` unit tests: **10 passed; 0 failed**
+  - `ark-crypto` unit/KAT tests: **10 passed; 0 failed** (including `kdf_boundary_and_error_path_regression_suite ... ok`, `hkdf_registered_purpose_registry_is_stable ... ok`, `kdf_secret_wrappers_redact_debug_output ... ok`, `hkdf_ikm_length_validation_does_not_claim_entropy ... ok`, `hkdf_optional_salt_length_is_bounded ... ok`)
+  - `adversarial_negative_tests.rs`: **12 passed; 0 failed**
+  - `kdf_tests.rs`: **8 passed; 0 failed**
+  - `ark-crypto` doc-tests: **1 passed; 0 failed** (`HkdfIkm (line 142) - compile fail ... ok`)
 - **Identified Minor Coverage Gaps (Non-Blocking Follow-Up Once Merged):**
   1. `HkdfError::SaltTooLong` sentinel redaction test (`Display`/`Debug` non-leakage on an oversized `>64 B` sentinel salt) should be added to `adversarial_negative_tests.rs` once PR #51 and PR #27 are combined (structurally safe today because `HkdfError::SaltTooLong` is fieldless).
   2. `derive_kek_with_salt` error-path sentinel redaction is structurally identical to `derive_kek` (delegates directly) but has no dedicated negative test in `adversarial_negative_tests.rs`.
