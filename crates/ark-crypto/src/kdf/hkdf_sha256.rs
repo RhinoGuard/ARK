@@ -202,7 +202,9 @@ impl core::fmt::Debug for HkdfIkm<'_> {
 ///
 /// # Errors
 ///
-/// Returns [`HkdfError::ExpansionFailed`] only if the underlying HKDF expand step fails.
+/// Returns [`HkdfError::SaltTooLong`] if the optional salt exceeds
+/// [`MAX_HKDF_SALT_LEN`], or [`HkdfError::ExpansionFailed`] if the underlying
+/// HKDF expand step fails.
 pub fn derive_purpose_subkey(
     ikm: HkdfIkm<'_>,
     salt: Option<&[u8]>,

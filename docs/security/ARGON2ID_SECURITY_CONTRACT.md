@@ -90,9 +90,9 @@ ARK_BENCH_SAMPLES=9
 
 The harness runs six profiles: 16 MiB / 1 / 1; 32 MiB / 2 / 1; 64 MiB / 3 / 1; 64 MiB / 3 / 2; 128 MiB / 3 / 2; and 256 MiB / 4 / 4. It emits CSV-compatible mean, median, p95, minimum, and maximum wall-clock latency for each profile. It also reports the configured Argon2 memory-block allocation in MiB.
 
-A manually dispatched GitHub Actions workflow, `.github/workflows/argon2id-calibration.yml`, runs the harness on Ubuntu, Windows, and macOS hosted runners and uploads raw console output. The exact workflow run, commit SHA, runner image, and artifacts must be attached to the issue/PR handoff after the workflow is run.
+A manually dispatched GitHub Actions workflow, `.github/workflows/argon2id-calibration.yml`, runs the harness on Ubuntu, Windows, and macOS hosted runners and uploads raw console output. The completed run, commit SHA, runner metadata, and artifact references are recorded in the S-08 handoff report and PR #51; retain those records when refreshing the calibration evidence.
 
-**Measurement limitations:** configured Argon2 memory is not total process RSS or measured peak system memory. Hosted-runner labels do not identify a stable CPU/RAM profile. The harness output is not yet collected in this PR, and no new measured results are claimed here. A separate follow-up [Issue #34](https://github.com/RhinoGuard/ARK/issues/34) requires retained cross-platform artifacts, actual peak-memory measurement, and representative constrained hardware before the parameter recommendation can be called calibrated.
+**Measurement limitations:** the calibration harness completed on Ubuntu, Windows, and macOS hosted runners (run [#47072971219](https://github.com/RhinoGuard/ARK/actions/runs/47072971219)); raw output and runner metadata are retained as artifacts linked from PR #51. Configured Argon2 memory is not total process RSS or measured peak system memory, and hosted-runner labels do not establish stable CPU/RAM profiles. No constrained-hardware or concurrent KDF memory-pressure run was performed. Follow-up [Issue #34](https://github.com/RhinoGuard/ARK/issues/34) tracks peak-memory measurement and representative constrained hardware before the parameter recommendation can be called fully calibrated.
 
 Historical single-workstation figures previously recorded in the older PR #3 documentation are not treated as multi-platform evidence and are not repeated as newly verified measurements.
 
@@ -132,7 +132,7 @@ Relevant invariants: ARK-SEC-013, ARK-SEC-016, ARK-SEC-018, ARK-SEC-027, ARK-SEC
 
 - [ ] Crypto owner confirms the salt ownership/API boundary.
 - [ ] Independent security reviewer approves the CSPRNG ownership and lifecycle contract.
-- [ ] The calibration workflow is run and its artifacts reviewed.
+- [x] The cross-platform calibration workflow completed and its raw outputs and runner metadata were retained; independent review of the results remains pending.
 - [ ] A representative constrained hardware profile and peak-memory measurements are added.
 - [ ] Future credential lifecycle implementation closes Issue #31.
 - [ ] Future storage owner approves authenticated KDF metadata and migration requirements tracked in Issue #33.

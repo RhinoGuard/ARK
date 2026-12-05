@@ -2,9 +2,6 @@ name: Argon2id calibration
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - codex/s08-kdf-review-findings
 
 permissions:
   contents: read
