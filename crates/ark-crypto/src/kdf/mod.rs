@@ -13,7 +13,7 @@ pub use argon2id::{
 };
 pub use hkdf_sha256::{
     ARK_V1_CONTEXT_PREFIX, HkdfContext, HkdfError, HkdfIkm, HkdfKeyPurpose, MAX_CONTEXT_LEN,
-    MIN_IKM_LEN, RECOMMENDED_IKM_LEN, derive_purpose_subkey,
+    MAX_HKDF_SALT_LEN, MIN_IKM_LEN, RECOMMENDED_IKM_LEN, derive_purpose_subkey,
 };
 
 /// Length of ARK's initial symmetric key material, in bytes.

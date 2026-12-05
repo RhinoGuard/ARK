@@ -21,6 +21,13 @@ pub const RECOMMENDED_IKM_LEN: usize = 32;
 /// Maximum accepted context length, to keep caller-controlled inputs bounded.
 pub const MAX_CONTEXT_LEN: usize = 256;
 
+/// Maximum accepted HKDF Extract salt length in bytes.
+///
+/// HKDF itself permits salts of arbitrary length. ARK caps the optional input
+/// at 64 bytes to bound caller-controlled work and keep the production
+/// contract aligned with the Argon2id salt bound.
+pub const MAX_HKDF_SALT_LEN: usize = 64;
+
 /// Maximum theoretical output length in bytes for HKDF-SHA-256 (`255 * 32 = 8160` bytes),
 /// per RFC 5869 Section 2.3. Used internally for conformance testing.
 #[cfg(test)]
@@ -129,7 +136,15 @@ impl<'a> HkdfContext<'a> {
 /// Validated input key material (IKM) wrapper for HKDF-SHA-256 (`SEC-KDF-03`).
 ///
 /// Enforces [`MIN_IKM_LEN`] (`16` bytes minimum) and redacts key material from
-/// [`core::fmt::Debug`] output.
+/// [`core::fmt::Debug`] output. It deliberately does not implement equality
+/// because ordinary slice equality may short-circuit on secret bytes.
+///
+/// ```compile_fail
+/// use ark_crypto::kdf::HkdfIkm;
+/// let bytes = [0_u8; 32];
+/// let ikm = HkdfIkm::from_key_array(&bytes);
+/// let _ = ikm == ikm;
+/// ```
 ///
 /// # Security Note
 ///
@@ -137,7 +152,7 @@ impl<'a> HkdfContext<'a> {
 /// itself prove cryptographic entropy. Callers MUST supply high-entropy key
 /// material (such as a 32-byte Argon2id-derived KEK or CSPRNG-generated root key)
 /// and MUST NEVER pass a raw human password directly as HKDF IKM.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub struct HkdfIkm<'a> {
     bytes: &'a [u8],
 }
@@ -182,14 +197,22 @@ impl core::fmt::Debug for HkdfIkm<'_> {
 
 /// Derive a 256-bit subkey for a canonical [`HkdfKeyPurpose`] from validated [`HkdfIkm`].
 ///
+/// The optional Extract salt may be empty or at most [`MAX_HKDF_SALT_LEN`]
+/// bytes. A longer salt is rejected before HKDF processes it.
+///
 /// # Errors
 ///
-/// Returns [`HkdfError::ExpansionFailed`] only if the underlying HKDF expand step fails.
+/// Returns [`HkdfError::SaltTooLong`] if the optional salt exceeds
+/// [`MAX_HKDF_SALT_LEN`], or [`HkdfError::ExpansionFailed`] if the underlying
+/// HKDF expand step fails.
 pub fn derive_purpose_subkey(
     ikm: HkdfIkm<'_>,
     salt: Option<&[u8]>,
     purpose: HkdfKeyPurpose,
 ) -> Result<Zeroizing<[u8; KEY_LEN]>, HkdfError> {
+    if salt.is_some_and(|value| value.len() > MAX_HKDF_SALT_LEN) {
+        return Err(HkdfError::SaltTooLong);
+    }
     let ctx = HkdfContext::from_purpose(purpose);
     derive_subkey(ikm.as_bytes(), salt, ctx.as_bytes())
 }
@@ -284,6 +307,8 @@ pub enum HkdfError {
     InvalidOutputLength,
     /// The underlying HKDF expand operation failed.
     ExpansionFailed,
+    /// The optional HKDF Extract salt exceeds [`MAX_HKDF_SALT_LEN`].
+    SaltTooLong,
 }
 
 impl core::fmt::Display for HkdfError {
@@ -300,6 +325,7 @@ impl core::fmt::Display for HkdfError {
                 "HKDF output length must be between 1 and 8160 bytes (255 * HashLen)"
             }
             Self::ExpansionFailed => "HKDF expansion failed",
+            Self::SaltTooLong => "HKDF salt exceeds the configured limit",
         };
         f.write_str(message)
     }

@@ -1,7 +1,7 @@
 # ARK HKDF-SHA-256 Contract and Purpose Registry
 
 - Scope: CCB-01/06 and CCB-02 under Issue #29.
-- Status: Crypto-owner decision proposal; independent security review and explicit owner confirmation are still required.
+- Status: Crypto owner accepts the six ARK/v1 purpose labels and semantics below; independent security review is still required.
 - Implementation: `crates/ark-crypto/src/kdf/hkdf_sha256.rs`.
 
 ## 1. Scope
@@ -35,7 +35,7 @@ The minimum-length check remains useful as a defensive truncation/degenerate-inp
 
 ## 3. Registered HKDF purposes (CCB-02)
 
-The following six labels are the current ARK v1 registry proposal. Each label has a distinct intended cryptographic domain. The enum derives a fixed context label; it does not itself implement the operation named by the purpose.
+The following six labels are the accepted ARK v1 registry. Each label has a distinct intended cryptographic domain. The enum derives a fixed context label; it does not itself implement the operation named by the purpose.
 
 | Enum variant | Canonical context bytes | Intended output ownership / use |
 |---|---|---|
@@ -46,11 +46,11 @@ The following six labels are the current ARK v1 registry proposal. Each label ha
 | `AuditKey` | `ARK/v1/audit-key` | Future audit subsystem; dedicated audit-integrity key material, not proof of tamper-evident logging until that subsystem exists. |
 | `RecoveryKey` | `ARK/v1/recovery-key` | Future recovery/package owner; recovery-wrapper key material, not a recovery ceremony or escrow implementation. |
 
-### 3.1 Decision proposal and compatibility rules
+### 3.1 Crypto-owner decision and compatibility rules
 
-The proposed Crypto-owner decision is to retain all six existing enum variants and exact byte labels as the canonical ARK v1 registry, with the intended ownership/use definitions above. This does not approve any future storage, AEAD, audit, or recovery implementation.
+The Crypto-owner decision is to retain all six existing enum variants and exact byte labels as the canonical ARK v1 registry, with the intended ownership/use definitions above. This does not approve any future storage, AEAD, audit, or recovery implementation.
 
-Compatibility rules proposed for review:
+Compatibility rules accepted for the ARK v1 purpose registry:
 
 - The exact bytes of an existing ARK/v1 label are immutable. Renaming or changing a label changes derived output and is a cryptographic compatibility break.
 - Existing variants must not be silently repurposed for a different semantic domain.
@@ -58,7 +58,7 @@ Compatibility rules proposed for review:
 - A purpose that needs materially different semantics must use a new protocol version or separately reviewed label; do not redefine an existing v1 label.
 - Deriving two outputs under two labels does not create or validate the parent key, authenticate metadata, allocate AEAD nonces, or authorize access.
 
-This decision remains proposed until the Crypto owner explicitly confirms it and an independent reviewer accepts the purpose registry. No breaking label change is made in this PR.
+This is the Crypto owner's registry decision; independent security review remains a separate gate. No breaking label change is made in this PR.
 
 ## 4. HKDF behavior
 
@@ -68,6 +68,7 @@ This decision remains proposed until the Crypto owner explicitly confirms it and
 - IKM minimum: 16 bytes; recommended root material: 32 bytes.
 - Context: exact registered `ARK/v1/<purpose>` byte label; unknown or ad-hoc labels are rejected.
 - Optional HKDF Extract salt follows RFC 5869 semantics and is distinct from the mandatory password salt used by Argon2id.
+- The optional salt is bounded to 64 bytes by `MAX_HKDF_SALT_LEN`; empty and omitted salts remain valid under RFC 5869 semantics.
 - Raw password bytes must never be passed directly as HKDF IKM.
 - Derived outputs must not be logged, formatted, or reused across unrelated purposes.
 
@@ -75,7 +76,13 @@ The six purpose outputs are covered by tests that exercise each registered enum 
 
 ## 5. Secret-safe diagnostics
 
-The public HKDF error enum is fieldless and emits static text. `HkdfIkm` Debug output redacts bytes and exposes only length. Derived outputs are held in zeroizing buffers. The test failure messages avoid printing IKM, salt, PRK, OKM, or derived-key bytes.
+The public HKDF error enum is fieldless and emits static text. `HkdfIkm` Debug output redacts bytes and exposes only length. `HkdfIkm` intentionally has no `PartialEq` or `Eq`, because normal slice equality may stop at the first differing secret byte; a compile-fail doctest protects this API boundary. Derived outputs are held in zeroizing buffers. The test failure messages avoid printing IKM, salt, PRK, OKM, or derived-key bytes.
+
+### 5.1 Zeroization limits (F-28-02)
+
+`ark-crypto` enables the upstream `argon2` 0.5 `zeroize` feature. In that version, the feature zeroizes selected Argon2 intermediate values, including the initial hash and temporary blocks used by address generation. The Argon2 memory-block array allocated for a derivation is not zeroized by the upstream implementation before it is dropped, so this feature does not establish that the full working memory is scrubbed.
+
+The pinned `hkdf` 0.12.4, `hmac` 0.12.1, and `sha2` 0.10.9 manifests expose no `zeroize` feature. HKDF's internal PRK-derived HMAC state and temporary digest/HMAC values therefore have no crate-level zeroization guarantee in this dependency set. The ARK wrapper zeroizes the returned 32-byte output only. Inputs are borrowed and remain caller-owned; compiler-created copies and stack temporaries are outside this guarantee. Do not describe this as complete secret erasure.
 
 ## 6. Deferred boundaries
 
@@ -87,6 +94,7 @@ The public HKDF error enum is fieldless and emits static text. `HkdfIkm` Debug o
 ## 7. Review checklist
 
 - [ ] Crypto owner explicitly confirms the accepted IKM source categories and caller obligation.
-- [ ] Crypto owner explicitly accepts/amends all six purpose semantics and compatibility rules.
+- [x] Crypto owner explicitly accepts all six purpose semantics and compatibility rules (recorded in this contract and the S-08 follow-up PR).
+- [ ] Independent reviewer checks the no-equality API, salt bound, and upstream zeroization limitations against the pinned dependencies.
 - [ ] Independent reviewer verifies the API does not imply entropy/provenance guarantees.
 - [ ] Future key-lifecycle implementation establishes the source boundary and tests it.

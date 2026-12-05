@@ -1,100 +1,59 @@
 # KDF Contract-Gate Handoff Report
 
-**Repository:** `RhinoGuard/ARK`  
-**S-07:** [Issue #37 — Finalize Crypto/KDF candidate and close remaining evidence gates](https://github.com/RhinoGuard/ARK/issues/37)  
-**Delivery PR:** [#35 — security(crypto): close remaining KDF contract gates](https://github.com/RhinoGuard/ARK/pull/35)  
-**Working branch:** `feat/crypto-kdf-contract-gates`  
-**Integration base:** `fix/crypto-kdf-production-api-boundary` (PR #28 head `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9`)  
-**Current delivery status:** PR #35 is open and Ready for Review; not merged.  
-**Target branch:** PR #28 branch, not `main`.
+**Repository:** [RhinoGuard/ARK](https://github.com/RhinoGuard/ARK)<br>
+**S-06:** [Issue #29](https://github.com/RhinoGuard/ARK/issues/29) — closed as completed before this handoff.<br>
+**S-07:** [Issue #37](https://github.com/RhinoGuard/ARK/issues/37) — closed as completed (2026-12-03).<br>
+**S-08:** [Issue #40](https://github.com/RhinoGuard/ARK/issues/40) — closed as completed (2026-12-03); A-08 issues #41–#50 are also closed.<br>
+**Selected Crypto candidate:** [PR #28](https://github.com/RhinoGuard/ARK/pull/28), open, based on `main`.<br>
+**Contract-gate branch:** [PR #35](https://github.com/RhinoGuard/ARK/pull/35), open, based on PR #28's branch.<br>
+**S-08 hardening branch:** [PR #51](https://github.com/RhinoGuard/ARK/pull/51), Draft, based on PR #35's branch.
 
 ## Executive summary
 
-PR #35 is the focused KDF follow-up stacked on the selected hardened candidate PR #28. The source-code head `6b52fed41452782cc67a22a950d02411e815cb42` was 17 commits ahead of, and 0 commits behind, PR #28 head `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9`. The later S-07 commits changed only Markdown handoff/disposition records and PR metadata.
+S-06's KDF contract work and PR #3/#28 reconciliation are recorded on PR #35; Issue #29 is already closed. S-07's outstanding cross-platform calibration workflow has now completed successfully and retained raw output and runner metadata. S-08's Crypto-owned findings are implemented in PR #51, whose exact current head passed formatting, builds, Clippy, tests, MSRV checks, dependency audit, commit validation, and cross-platform calibration.
 
-GitHub Actions run [#45645080815](https://github.com/RhinoGuard/ARK/actions/runs/45645080815) completed successfully on PR #35 head `87a6c438df5150715d36037b2453a53912f695c6`. Two subsequent commits updated only the Markdown handoff/disposition records; the exact latest documentation-only head has not yet received a CI run. All six jobs passed: commit-message validation, locked dependency audit, Windows checks, Rust 1.85 MSRV checks, macOS checks, and Ubuntu checks. Formatting, workspace build, Clippy, and tests passed on Windows, macOS, and Ubuntu; MSRV formatting/build/Clippy/tests also passed.
+PR #51 remains open and Draft. Independent Security Validation submitted review [#6177307842](https://github.com/RhinoGuard/ARK/pull/51#pullrequestreview-6177307842) with state `COMMENT` on head `fde16bd264`; this is a review comment, not an approval. Issues #41–#50 were closed as completed. Issue #38 remains open pending PR #51 merge. No PR was merged and no branch history was rewritten.
 
-This validates the source and documentation state at `87a6c43`; CI on the later documentation-only head remains pending. It does not constitute a benchmark run, independent security audit, Crypto-owner acceptance of the six HKDF purpose semantics, or Foundation exit approval.
+## S-08 changes and review findings
 
-No changes were pushed to `main`. PR #28, PR #26, PR #27, and PR #3 were not rewritten or merged.
+PR #51 changes:
 
-## Delivered changes
+| Finding | Change | Evidence and limitation |
+|---|---|---|
+| F-28-01 | Removed `PartialEq`/`Eq` from secret-bearing `HkdfIkm`. | Compile-fail doctest rejects equality on the wrapper. |
+| F-28-02 | Enabled Argon2 0.5's upstream `zeroize` feature. | The pinned `hkdf` 0.12.4, `hmac` 0.12.1, and `sha2` 0.10.9 have no `zeroize` feature. Argon2's full memory-block array and HKDF/HMAC temporaries are not guaranteed wiped. Returned outputs are zeroizing; this is not complete process-memory erasure. |
+| F-28-04 | Bounded optional HKDF salt to 64 bytes and added a fieldless error. | Regression test covers 64-byte, 65-byte, and empty salts. |
 
-1. **Argon2id salt ownership**
-   - Clarified that `ark-crypto` validates caller-supplied salts and derives a KEK; it does not generate random bytes.
-   - Assigned creation/re-key salt generation to the future credential-lifecycle owner using an approved OS CSPRNG.
-   - Required the exact persisted salt to be reused during unlock.
-   - Corrected the public `derive_kek` documentation.
+The HKDF contract explicitly states that a 16-byte minimum checks length only; it does not prove entropy or provenance. The Crypto owner accepted the six existing ARK/v1 purpose labels, semantics, and compatibility rules in PR #51. Independent review comment #6177307842 was submitted with state `COMMENT`; it is not an approval.
 
-2. **HKDF IKM provenance**
-   - Documented that the 16-byte minimum is a length check, not proof of entropy or trusted origin.
-   - Documented caller obligations and prohibited treating raw passwords or low-entropy identifiers as valid production IKM.
-   - Added regression coverage demonstrating the distinction.
+## CCB disposition
 
-3. **Registered HKDF purposes**
-   - Documented all six ARK v1 purpose labels and intended roles.
-   - Added regression coverage locking the exact labels and checking distinct derivations.
-   - Added secret-wrapper Debug redaction regression coverage.
-   - **Still requires explicit Crypto-owner confirmation of the six purpose semantics.** The existing owner comment on Issue #17 confirms the Core-to-Crypto boundary and salt ownership split, but does not explicitly approve the six-purpose registry.
+| Gate | Disposition | Remaining boundary |
+|---|---|---|
+| CCB-01 / CCB-06 — IKM provenance | Contract and regression coverage delivered. | Future credential/key-lifecycle owner must enforce approved provenance; current KDF receives caller bytes. |
+| CCB-02 — six purposes | Crypto owner accepts the six exact labels, semantics, and compatibility rules; regression tests lock the labels. | Independent review comment #6177307842 (`COMMENT`), not approval. |
+| CCB-03 — salt/CSPRNG ownership | Crypto confirms the KDF validates and derives; the future credential-lifecycle owner obtains OS-CSPRNG bytes, persists the salt, and reuses it on unlock. | No credential-lifecycle service or RNG implementation exists in this workspace. |
+| CCB-04 — Argon2 calibration | Six-profile harness passed on Ubuntu, Windows, and macOS. Raw outputs and runner metadata are retained. | Peak-RSS, concurrency pressure, and representative constrained-hardware evidence remain outstanding. |
+| CCB-05 — service errors | Explicitly deferred; the workspace has no service/auth/session/broker boundary. | Implement sanitized mapping when that service exists. |
+| CCB-07 — persisted metadata | Explicitly deferred; the workspace has no credential-persistence or storage subsystem. | Storage owner must define authenticated metadata, versioning, migration, and rollback behavior. |
 
-4. **Argon2id calibration**
-   - Added a six-profile benchmark harness and a manual Windows/Linux/macOS workflow.
-   - The workflow has not yet been dispatched for this candidate; no S-07 cross-platform benchmark artifacts are available.
-   - The harness reports configured Argon2 memory cost, not total process peak RSS. The current workflow uses two warm-ups and seven timed samples; the resulting p95 estimate is therefore coarse and should not be treated as a stable tail-latency characterization.
-   - Representative constrained hardware, concurrency pressure, and process peak-memory measurements remain outstanding. No new tuning recommendation or universal-suitability claim is made.
+Follow-up Issues #31–#34 are currently closed with reason `not_planned`. They need maintainer-approved reopening or replacement before the remaining lifecycle, service, persistence, and resource-measurement work is actively tracked. No issue status was changed.
 
-5. **Deferred boundaries**
-   - Service-level sanitized error mapping remains deferred to Issue #32 because the service/auth/session boundary does not exist in this KDF-only scope.
-   - Authenticated persisted KDF metadata and migration remain deferred to Issue #33 because the storage/credential-persistence subsystem does not exist.
+## Validation and calibration evidence
 
-6. **PR reconciliation**
-   - PR #28 remains the selected hardened Crypto integration candidate.
-   - PR #26 and PR #27 retain their staged ancestry; no ownership or history changes were made.
-   - PR #3 and PR #28 remain diverged from merge base `bafa677d6b42e7b04b736fcc386cd8e4ea4d9943`; comparing PR #3 head `d705efd042ca31113eab3b2bdf63fb643fd27f8b` to PR #28 head `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9` reports 16 ahead / 4 behind. PR #3 is not proposed as a separate merge path.
+- PR #51 head `fde16bd264f532d191010afc2aadd5858433fba0` passed all six jobs in [ARK CI run #47076725616](https://github.com/RhinoGuard/ARK/actions/runs/47076725616): Windows, Ubuntu, macOS, Rust 1.85 MSRV, locked dependency audit, and commit-message validation. Formatting, workspace build, Clippy, and tests passed in all OS jobs and MSRV.
+- The same exact head passed [Argon2id calibration run #47076701738](https://github.com/RhinoGuard/ARK/actions/runs/47076701738) on Windows, Ubuntu, and macOS. Command: `cargo bench -p ark-crypto --bench argon2id_calibration`. Each of six profiles used three warm-ups and fifteen timed samples. Raw output and runner metadata: [Windows](https://api.github.com/repos/RhinoGuard/ARK/actions/artifacts/15704895456/zip), [Ubuntu](https://api.github.com/repos/RhinoGuard/ARK/actions/artifacts/15703273447/zip), [macOS](https://api.github.com/repos/RhinoGuard/ARK/actions/artifacts/15703183705/zip).
+- These are historical exact-head results. The Saturday documentation/workflow cleanup commit has not yet received its own CI/calibration run.
+- The harness reports configured Argon2 memory-block cost, not process peak RSS. Hosted runner labels do not establish stable CPU/RAM profiles. No constrained-device or concurrent KDF memory-pressure run was performed.
+- Local Cargo tests could not access crates.io from this environment. CI above ran and passed the tests on all three platforms and MSRV.
 
-## CCB status
+## PR and handoff status
 
-| Gate | Status |
-|---|---|
-| CCB-01/06 — IKM trust and provenance | Contract and regression coverage delivered; upstream provenance enforcement remains with the future credential/key-lifecycle owner. |
-| CCB-02 — HKDF purposes | Six exact labels and regression tests delivered; explicit Crypto-owner confirmation and independent review remain. |
-| CCB-03 — CSPRNG/salt ownership | Ownership boundary documented and confirmed by the Crypto owner in the Issue #17 E-03 comment; actual OS RNG integration is deferred to Issue #31. |
-| CCB-04 — Argon2 calibration | Harness and workflow delivered; cross-platform artifacts, constrained-hardware evidence, and peak-RSS measurements remain outstanding under Issue #34. |
-| CCB-05 — service-level errors | Explicitly deferred to Issue #32 because the service boundary does not exist. |
-| CCB-07 — persisted metadata/migration | Explicitly deferred to Issue #33 because the persistence boundary does not exist. |
+- PR #28 remains the selected hardened candidate.
+- PR #35 remains the contract/calibration continuation stacked on PR #28. Its current head passed all six CI jobs in [run #45646070514](https://github.com/RhinoGuard/ARK/actions/runs/45646070514).
+- PR #51 remains open and Draft, based on PR #35's branch. Independent Security Validation review #6177307842 is `COMMENT`, not `APPROVE`; Issue #38 remains open pending merge.
+- PR #3 remains divergent from PR #28 and is not proposed as a separate merge path. Neither branch was rewritten.
+- PRs #26 and #27 retain their staged ancestry; this work did not edit or merge them.
+- No AEAD, key wrapping, nonce lifecycle, storage, credential lifecycle, recovery, or service implementation is claimed.
 
-## Current GitHub state
-
-- PR #35: open, Ready for Review, base `fix/crypto-kdf-production-api-boundary`; see live PR metadata for its latest documentation-only head.
-- PR #28: open, Draft, selected candidate; head `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9`.
-- PR #26 and PR #27: open, Draft; staged ancestry unchanged.
-- Issue #29: closed as completed.
-- S-07 Issue #37: remains open pending benchmark artifacts, owner confirmation, and independent review.
-- No PR was merged, no Issue was closed as part of this refresh, and no branch history was rewritten.
-
-## Validation evidence
-
-- CI: [Run #45645080815](https://github.com/RhinoGuard/ARK/actions/runs/45645080815) on `87a6c438df5150715d36037b2453a53912f695c6` — completed successfully, 6/6 jobs. The later documentation-only head remains unvalidated.
-- Windows: formatting, workspace build, Clippy, and tests passed.
-- macOS: formatting, workspace build, Clippy, and tests passed.
-- Ubuntu: formatting, workspace build, Clippy, and tests passed.
-- MSRV: Rust 1.85.0 formatting, build, Clippy, and tests passed.
-- Locked dependency audit and commit-message validation passed.
-- No local Rust toolchain commands were executed in this GitHub editing session.
-- No new calibration workflow run or artifact is available.
-- No independent Security Validation approval is recorded for PR #35.
-
-## Follow-up and remaining acceptance gates
-
-- [#31 — OS-CSPRNG salt generation at credential lifecycle](https://github.com/RhinoGuard/ARK/issues/31)
-- [#32 — Sanitized service-level KDF error mapping](https://github.com/RhinoGuard/ARK/issues/32)
-- [#33 — Authenticated KDF metadata and migration](https://github.com/RhinoGuard/ARK/issues/33)
-- [#34 — Supported-platform Argon2id calibration evidence](https://github.com/RhinoGuard/ARK/issues/34)
-- Obtain explicit Crypto-owner confirmation of the six HKDF purpose semantics.
-- Dispatch the calibration workflow and retain raw artifacts plus exact environment metadata.
-- Add process peak-memory measurements and representative constrained-hardware/concurrency evidence where available.
-- Obtain independent Security Validation review under ARK-SEC-032.
-
-## Review recommendation
-
-PR #35 has passing CI on source head `87a6c43` and is ready for technical review; the later documentation-only head still needs CI. S-07 is not complete: benchmark artifacts, six-purpose owner acceptance, and independent security approval remain outstanding. Do not claim Foundation exit or merge readiness until the corresponding evidence and decisions are recorded. Keep PR #28/#26/#27 states and all existing history unchanged.
+S-07 (#37) and S-08 (#40) are closed as completed. Issue #38 remains open pending PR #51 merge. No merge or Foundation-exit approval is claimed.
