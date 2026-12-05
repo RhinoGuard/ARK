@@ -166,3 +166,30 @@ This superseding addendum synchronizes the 2026-11-26 historical A-07 baseline a
 - **Closed `not_planned` Deferred Trackers:** `#31`–`#34` (`F-GOV-02` — still require reopening/replacement).
 - **CCB-04 Calibration Status Update:** Supersedes Section 5's `Not-validated` row — cross-platform calibration Run `#47072971219` succeeded on Windows, Ubuntu, and macOS with retained artifacts; peak-RSS, concurrency pressure, and constrained-hardware testing remain open limitations.
 - **Overall Foundation Exit:** Still **Blocked / Not Approved** pending `F-GOV-01` (Ruleset `27117937` & `.github/CODEOWNERS`), `F-GOV-02` (#31–#34), PR #22–#25 blocking doc updates, and coordinated PR merge execution.
+
+---
+
+## 8. Weekend Closeout Verification (`[S-08/A-08]` Issue #55 — 2026-12-05)
+
+### 8.1 Combined-Tree Proof (`PR #51 adf07bd` + `PR #27 dd04d4d`)
+- **Merged Parents:**
+  - PR #51 head (includes PR #35 `4e2891b5` and PR #28 `3ab35c3a`): `adf07bde8f8a954fe91537af3bb5b471292cae64`
+  - PR #27 head (includes PR #26 `52199228`): `dd04d4d03f9a915faec8ffc96b356fd01febf68f`
+- **Resulting Combined-Tree SHA (`git write-tree`):** `bb5b836769e2c025a22cb7e0f7c7f9d8f4ea540f`
+- **Merge & Test Result:** Auto-merged `crates/ark-crypto/src/kdf/kat_tests.rs` and `docs/README.md` with **0 conflicts**; `cargo test --workspace --all-features --locked` (`rustc 1.100.0`, `stable-x86_64-pc-windows-gnu`) passed **41/41 tests** (10 core + 10 KAT + 12 adversarial negative + 8 kdf integration + 1 `compile_fail` doctest).
+
+### 8.2 Concrete Finding Outcomes (`Verified` / `Not Verified` / `Blocked`)
+All submitted GitHub PR reviews (`#22`–`#28`, `#35`, `#51`) are **`COMMENT`** (not `APPROVE`).
+
+| Finding / Item | Outcome | Evidence |
+|---|---|---|
+| `F-28-01` (`HkdfIkm` `PartialEq`) | **Verified** | Removed in PR #51; `compile_fail` doctest passed on `adf07bd` & `bb5b8367`. |
+| `F-28-02` (`argon2/zeroize` + residual limits) | **Verified** | Enabled in `Cargo.toml`/`Cargo.lock`; residual `hkdf`/`hmac`/`sha2` limits documented. |
+| `F-28-04` (64 B HKDF salt bound) | **Verified** | Enforced via `MAX_HKDF_SALT_LEN = 64` + `HkdfError::SaltTooLong`; regression test passed. |
+| `F-51-01` (`derive_purpose_subkey` `# Errors` doc) | **Verified** | Fixed in `adf07bde8f8a` (`hkdf_sha256.rs:205–207`); 6/6 CI green on `adf07bd`. |
+| `F-51-02` (Temporary calibration `push` trigger) | **Verified** | Removed in `adf07bde8f8a` (`.github/workflows/argon2id-calibration.yml`); `workflow_dispatch` retained. |
+| `F-51-03` (`KDF_HANDOFF_REPORT.md` state sync) | **Verified** | Fixed in `adf07bde8f8a` (#37/#40 closed, PR #51 Draft, Review `#6177307842` marked `COMMENT`, #38 open). |
+| `kat_tests.rs` overlap (#27 vs #35/#51) | **Verified** | Disjoint hunks (`L26`, `L238–L324` vs `L415–L432`); 0 conflicts; all 5 touched KAT tests passed on `bb5b8367`. |
+| Sunday P95 calibration percentile fix (15 samples) | **Not Verified / Blocked** | Pending `@ZeroTrace79`'s Sunday commit under Issue #55 (`ARGON2ID_SECURITY_CONTRACT.md:91` still lists `p95`). |
+| PRs #22–#25 security-boundary reviews | **Verified (Reviews Submitted) / Blocked on Author Updates** | All 4 formal `COMMENT` reviews submitted (`#6043309047`, `#6043309624`, `#6043310263`, `#6043311252`); awaiting `@ElmanCod110` updates for blocking items (`#45`). |
+| `F-GOV-01` (Ruleset `27117937` & `CODEOWNERS`) & `F-GOV-02` (`#31–#34`) | **Blocked** | Repo-admin action required; no settings or issue states modified by Security Validation. |
