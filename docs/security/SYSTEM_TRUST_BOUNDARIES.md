@@ -2,10 +2,10 @@
 
 **Status:** Proposed system-level security model; owner review required.  
 **Issue:** [#18 — E-04]  
-**Baseline:** ADR-0005 / PR #2 foundation branch, current architecture and security documents.  
-**Last updated:** 2026-11-20 (E-04 current KDF / Security Validation reconciliation).
+**Baseline:** Accepted ADR-0005 / merged PR #2, current architecture and security documents. The selected KDF implementation remains staged in PR #28 → PR #35 → PR #51 and is not on `main`.  
+**Last updated:** 2026-12-06.
 
-> This document is a design and review artifact. It does not claim that the broker, crypto engine, storage engine, identity/session/policy services, filesystem mediation, recovery engine, audit sink, or runtime have been implemented. The `ark-core` foundation is implemented on current `main` through PR #2 (merge commit `bafa677d6b42e7b04b736fcc386cd8e4ea4d9943`). ADR-0005 is Accepted for that narrow foundation scope. PR #3 remains open and its KDF work is not part of the current `main` baseline.
+> This document is a design and review artifact. It does not claim that the broker, storage engine, identity/session/policy services, filesystem mediation, recovery engine, audit sink, or runtime have been implemented. The `ark-core` foundation is implemented on current `main` through PR #2 (merge commit `bafa677d6b42e7b04b736fcc386cd8e4ea4d9943`). ADR-0005 is Accepted for that narrow foundation scope. The selected KDF path is PR #28 → PR #35 → PR #51; PR #3 is an older divergent path and is not the selected integration route.
 
 ## 1. Purpose and status vocabulary
 
@@ -25,7 +25,7 @@ Every material statement uses one of these status labels:
 |---|---|---|
 | `ark-core` typed IDs, runtime-mode vocabulary, version types, fixed error taxonomy | [IMPLEMENTED] on `main` via PR #2 merge `bafa677` | Domain vocabulary exists. It is not identity, authorization, persistence, or runtime enforcement. |
 | ADR-0005 | [ACCEPTED] for the initial workspace/Core foundation | Acceptance records the workspace and `ark-core` baseline only; it does not approve or implement every future subsystem. |
-| Argon2id/HKDF KDF implementation | [IN PROGRESS] in PR #3 and a separate staged candidate | PR #3 remains open at older head `d705efd`. A hardened API candidate exists on `fix/crypto-kdf-production-api-boundary` at `5520413`; stacked Security Validation PR #26 tests it at head `076c840`. The staged candidate has passing cross-platform Rust CI #46 and bounded fuzz smoke #10 on its latest head `076c840...`, but neither branch is merged into `main`, and the current PR #3 head has not been replaced or synchronized. |
+| Argon2id/HKDF KDF implementation | [IN PROGRESS] in selected staged PR #28 → #35 → #51 chain | PR #28 head `3ab35c3...` (CI #44775710932, 6/6); PR #35 head `4e2891b...` (CI #45646070514, 6/6); PR #51 head `927e4f2...` (CI #47664424889, 6/6). PR #26/#27/#39 carry Security Validation descendants. All remain unmerged. PR #3 is divergent and is not the selected merge path. |
 | Default deny, least privilege, fail-closed, no path-as-authority | [ACCEPTED] requirements | These are required properties, not proof of enforcement. |
 | Broker, identity verification, sessions, policy engine | [PROPOSED] | Responsibilities are mapped; implementation and concrete APIs are absent. |
 | Cryptographic primitive families | [ACCEPTED] direction | XChaCha20-Poly1305, Argon2id, HKDF-SHA-256, and OS CSPRNG are the selected primitive families; this does not approve a specific crate/version, parameter set, wire format, nonce allocator, or production implementation. |
@@ -173,7 +173,7 @@ All flows below are [PROPOSED] workflows unless explicitly marked otherwise. Eac
 2. IPC authenticates the peer where applicable, bounds the message, and rejects malformed or replayed requests.
 3. Identity verification obtains fresh platform evidence bound to a live process instance. Session validation checks an already-established caller session; Workspace unlock MUST NOT create, authenticate, or elevate a session. If no valid authenticated session exists, the caller must complete the separate authentication/session-establishment flow before submitting the unlock request. Session establishment and Workspace unlock are distinct state transitions with separate outcomes and audit events.
 4. Policy/Broker performs a preflight decision: may this subject/session attempt this specific unlock or recovery operation now? Missing, stale, ambiguous, or unavailable evidence denies. This is distinct from proof that the password/key is correct.
-5. Crypto performs the password KDF under bounded, policy-controlled parameters and authenticates/unwraps the WMK wrapper. Credential correctness is established cryptographically, not by the preflight policy decision. KDF resource limits are owned by the KDF workstream.
+5. Before invoking Crypto, the Control API/Broker/Runtime boundary enforces global concurrent Argon2id admission control: bounded in-flight work, bounded queueing, rate limits, cancellation/timeouts, and fail-closed behavior when capacity is unavailable. Crypto independently validates per-call input and cost ceilings and performs the KDF/authenticated unwrap. Per-call KDF limits do not provide global admission control across concurrent requests. Credential correctness is established cryptographically, not by the preflight policy decision.
 6. Storage validates header, format versions, authenticated metadata, manifest, and required journal state before exposing data.
 7. Broker performs the operation-specific authorization needed to attach/open the Workspace and establish grants. Successful decryption alone grants no application access.
 8. Runtime establishes only the requested mode/scope after the required post-unlock decision; Development or Execution mode is not itself authorization. Audit emits separate secret-safe events for attempt decision, credential/wrapper outcome, and grant decision where appropriate.
@@ -294,12 +294,12 @@ The following matrix makes source, destination, trust transition, and enforcemen
 
 | ID | Boundary / transition | Primary threats | Required controls | Owning subsystem(s) | Status |
 |---|---|---|---|---|---|
-| TB-01 | User/UI → Control API | Forged intent, parameter tampering, privilege confusion | Backend validation, authentication for sensitive operations, strict schema/size limits; UI never authoritative | Control API + Broker | [PROPOSED] |
+| TB-01 | User/UI → Control API | Forged intent, parameter tampering, privilege confusion, KDF resource-exhaustion requests | Backend validation, authentication for sensitive operations, strict schema/size limits, global KDF admission/rate limits, bounded queueing and cancellation; UI never authoritative | Control API + Broker + Runtime | [PROPOSED] |
 | TB-02 | Application/editor → IPC/filesystem backend | Spoofing, confused deputy, replay, TOCTOU, path traversal | OS peer evidence, live-process binding, request nonce/replay strategy, canonical resource resolution, bounded messages | Platform + Identity + Filesystem + Broker | [PROPOSED] |
 | TB-03 | OS evidence → Identity verifier | PID reuse, stale handle, namespace/token changes, weak path/name evidence | Platform-specific evidence, creation/lifetime checks, freshness, explicit ambiguity denial | Identity + platform adapter | [PROPOSED] |
 | TB-04 | Identity/Session/Policy → Broker | Stale state, inconsistent decisions, cache poisoning | Typed contracts, explicit policy version, bounded cache TTL, invalidation, deterministic deny precedence | Identity + Session + Policy + Broker | [PROPOSED] |
 | TB-05 | Broker → Runtime/Filesystem enforcement | Confused deputy, bypass, stale grant, unsupported operation | Broker-only authorization path; bind grant to subject/workspace/resource/operation/time; backend capability matrix | Broker + Runtime + Filesystem + Platform | [PROPOSED] |
-| TB-06 | Runtime/Storage ↔ Crypto | Wrong key/context, nonce reuse, unauthenticated plaintext | Reviewed crypto API, key separation, authenticated metadata, nonce lifecycle, no plaintext on integrity failure | Crypto + Storage | [PROPOSED] |
+| TB-06 | Runtime/Storage ↔ Crypto | Wrong key/context, nonce reuse, unauthenticated plaintext, aggregate KDF resource exhaustion | Reviewed crypto API, key separation, authenticated metadata, nonce lifecycle, no plaintext on integrity failure; Crypto enforces per-call KDF bounds while the upstream Control API/Broker/Runtime enforces global concurrency admission, queueing, and rate limits | Crypto + Storage + Control API/Broker/Runtime | [PROPOSED] |
 | TB-07 | Storage bytes → parser/transaction engine | Malformed lengths, truncation, reorder, rollback, crash corruption, DoS | Strict bounds, authenticated records, commit protocol, fault injection, rollback anchor if claimed | Storage + Crypto | [PROPOSED] |
 | TB-08 | Recovery input/device → wrapper release | Theft, replay, wrapper substitution, malicious device, recovery DoS | Workspace-bound authenticated wrappers, proof of possession, revocation checks, bounded parsing/KDF, staged restore | Recovery + Crypto + Identity + Broker | [PROPOSED] |
 | TB-09 | External package → importer | Parser bombs, path traversal, duplicate entries, tampering, downgrade | Bounded parser, canonical paths, authenticated metadata, staged import, atomic publication | Package + Storage + Crypto | [PROPOSED] |
@@ -498,3 +498,39 @@ Fresh PR merge-result validation (GitHub-generated merge refs):
 - PR #27 merge ref `53d290ddc5c0e993c1eea1da6c6e57e20ecc86d7`: ARK CI #44803521073 passed 6/6; fuzz smoke #44803521085 passed (445 Argon2id; 3,210,071 HKDF executions).
 
 This validation is limited to the KDF candidate and its staged tests. It does not implement or verify Broker, Identity, Session, Policy, Storage, Filesystem, Runtime, Recovery, Package, Audit enforcement, AEAD, nonce lifecycle, or key hierarchy. Independent owner review and the open contract/governance gates remain mandatory. The trust-boundary model remains PROPOSED; no merge or Foundation exit is implied.
+
+## 14. Current KDF and control-boundary reconciliation — 2026-12-06
+
+This section supersedes the dated KDF implementation snapshots in Sections 12–13. The system-level trust-boundary model remains **PROPOSED**; the KDF work does not implement the broader system controls.
+
+### 14.1 Current staged KDF evidence
+
+| PR | Current head | Base | Exact-head ARK CI |
+|---|---|---|---|
+| [#28](https://github.com/RhinoGuard/ARK/pull/28) | `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9` | `main` | [#44775710932](https://github.com/RhinoGuard/ARK/actions/runs/44775710932), 6/6 |
+| [#35](https://github.com/RhinoGuard/ARK/pull/35) | `4e2891b5358a78bfb8e17ac9f2f9a87244e567ce` | #28 | [#45646070514](https://github.com/RhinoGuard/ARK/actions/runs/45646070514), 6/6 |
+| [#51](https://github.com/RhinoGuard/ARK/pull/51) | `927e4f2cb2f8885faccb847c82eac16135f43bd4` | #35 | [#47664424889](https://github.com/RhinoGuard/ARK/actions/runs/47664424889), 6/6 |
+
+The chain is still unmerged. PR #3 is a legacy divergent branch, not the selected integration path. The current PR #51 CI is green on its exact head; its cross-platform calibration run was recorded on an earlier head `fde16bd...`, so it must not be represented as a calibration rerun on `927e4f2...`.
+
+The current candidate has a closed six-purpose HKDF production path accepted by the Crypto owner, no ordinary `PartialEq`/`Eq` on `HkdfIkm`, a 64-byte optional HKDF salt cap, and Argon2's upstream `zeroize` feature enabled. The pinned HKDF/HMAC/SHA-2 dependencies do not expose a `zeroize` feature, and the complete Argon2 memory-block array/HKDF temporaries are not guaranteed wiped. These are bounded improvements, not complete memory erasure.
+
+### 14.2 Global Argon2id admission-control ownership
+
+The previous wording in F2 and the boundary register was too broad when it assigned all KDF resource limits to the KDF workstream. The correct split is:
+
+- **Crypto / `ark-crypto`:** validate each call's password, salt, HKDF context/salt, and Argon2 cost bounds; reject invalid or over-limit individual requests before expensive derivation.
+- **Control API / Broker / Runtime:** enforce system-wide concurrent admission control before invoking Argon2: cap active derivations, bound any waiting queue, rate-limit repeated requests, apply cancellation/timeouts, and deny/fail closed when capacity is exhausted.
+- **Storage / credential lifecycle:** define request lifecycle and caller behavior so retries, unlock attempts, and recovery paths cannot bypass the same admission policy.
+
+A per-call memory ceiling does not prevent many simultaneous requests from exhausting aggregate memory. No global semaphore, queue, rate limiter, or system-level enforcement is implemented in the current workspace. These controls remain **[PROPOSED]** and require a named owner and adversarial concurrency tests when the Control API/Broker/Runtime layer is designed.
+
+### 14.3 Review and remaining limits
+
+Ali's reviews of PR #28 and #35 are `COMMENTED`, not approvals. PR #51 has a `COMMENTED` review on earlier head `fde16bd...`; current head `927e4f2...` has not received a fresh formal independent review. Exact-head CI success does not resolve these review gates.
+
+Cross-platform Argon2 calibration artifacts exist for an earlier PR #51 head, but no current-head calibration, representative constrained-hardware measurement, total process peak-RSS measurement, or concurrent memory-pressure campaign is evidenced. The bounded KDF fuzz smoke workflows are not a sustained campaign of at least 30 minutes per target.
+
+The active repository ruleset still has zero required approving reviews and an empty required-status-check list; `.github/CODEOWNERS` contains commented examples only and no active owner patterns. This governance gap is separate from the trust-boundary design and remains unmodified.
+
+No Broker, Identity, Session, Policy, Storage, Filesystem, Runtime, Recovery, Package, audit enforcement, global KDF admission controller, or credential-lifecycle RNG implementation is claimed by this document.
