@@ -88,7 +88,7 @@ ARK_BENCH_WARMUPS=2
 ARK_BENCH_SAMPLES=9
 ```
 
-The harness runs six profiles: 16 MiB / 1 / 1; 32 MiB / 2 / 1; 64 MiB / 3 / 1; 64 MiB / 3 / 2; 128 MiB / 3 / 2; and 256 MiB / 4 / 4. It emits CSV-compatible mean, median, p95, minimum, and maximum wall-clock latency for each profile. It also reports the configured Argon2 memory-block allocation in MiB.
+The harness runs six profiles: 16 MiB / 1 / 1; 32 MiB / 2 / 1; 64 MiB / 3 / 1; 64 MiB / 3 / 2; 128 MiB / 3 / 2; and 256 MiB / 4 / 4. It emits CSV-compatible mean, median, minimum, and maximum wall-clock latency for each profile. It also reports configured Argon2 memory-block allocation in MiB; this is not measured process peak RSS.
 
 A manually dispatched GitHub Actions workflow, `.github/workflows/argon2id-calibration.yml`, runs the harness on Ubuntu, Windows, and macOS hosted runners and uploads raw console output. The completed run, commit SHA, runner metadata, and artifact references are recorded in the S-08 handoff report and PR #51; retain those records when refreshing the calibration evidence.
 

@@ -8,6 +8,12 @@
 **Contract-gate branch:** [PR #35](https://github.com/RhinoGuard/ARK/pull/35), open, based on PR #28's branch.<br>
 **S-08 hardening branch:** [PR #51](https://github.com/RhinoGuard/ARK/pull/51), Draft, based on PR #35's branch.
 
+## Sunday KDF handoff
+
+Current PR #51 head: `adf07bde8f8a954fe91537af3bb5b471292cae64` (open, Draft). Saturday cleanup is pushed on this head. The independent review on prior head `fde16bd264` is `COMMENT`, not approval. Findings F-28-01, F-28-02, and F-28-04 are implemented and covered by the previously recorded CI run; review remains a comment, and Issue #38 remains open pending PR merge.
+
+Calibration evidence on prior head: CI [#47076725616](https://github.com/RhinoGuard/ARK/actions/runs/47076725616); cross-platform calibration [#47076701738](https://github.com/RhinoGuard/ARK/actions/runs/47076701738), artifacts for Windows, Ubuntu, and macOS linked below. The calibration reports configured Argon2 memory-block cost, not process peak RSS. No peak-RSS, concurrent-pressure, or constrained-hardware measurement is claimed. These prior runs do not validate the current head; fresh CI/calibration remains an owner follow-up.
+
 ## Executive summary
 
 S-06's KDF contract work and PR #3/#28 reconciliation are recorded on PR #35; Issue #29 is already closed. S-07's outstanding cross-platform calibration workflow has now completed successfully and retained raw output and runner metadata. S-08's Crypto-owned findings are implemented in PR #51, whose exact current head passed formatting, builds, Clippy, tests, MSRV checks, dependency audit, commit validation, and cross-platform calibration.

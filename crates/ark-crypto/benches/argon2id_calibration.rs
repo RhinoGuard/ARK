@@ -76,7 +76,9 @@ fn env_count(name: &str, default: usize) -> usize {
 }
 
 fn percentile(sorted: &[u128], numerator: usize, denominator: usize) -> u128 {
-    let index = ((sorted.len() - 1) * numerator).div_ceil(denominator);
+    let index = (sorted.len() * numerator)
+        .div_ceil(denominator)
+        .saturating_sub(1);
     sorted[index]
 }
 
@@ -104,12 +106,11 @@ fn run_profile(profile: Profile, warmups: usize, samples: usize) -> Result<(), S
     let total: u128 = elapsed_ns.iter().sum();
     let mean = total / samples as u128;
     let median = percentile(&elapsed_ns, 1, 2);
-    let p95 = percentile(&elapsed_ns, 95, 100);
     let min = elapsed_ns[0];
     let max = elapsed_ns[elapsed_ns.len() - 1];
 
     println!(
-        "{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3}",
+        "{},{},{},{},{},{:.3},{:.3},{:.3},{:.3}",
         profile.name,
         profile.memory_kib,
         profile.iterations,
@@ -117,7 +118,6 @@ fn run_profile(profile: Profile, warmups: usize, samples: usize) -> Result<(), S
         profile.memory_kib / 1024,
         mean as f64 / 1_000_000.0,
         median as f64 / 1_000_000.0,
-        p95 as f64 / 1_000_000.0,
         min as f64 / 1_000_000.0,
         max as f64 / 1_000_000.0,
     );
@@ -139,7 +139,7 @@ fn main() {
         env::consts::ARCH
     );
     println!(
-        "profile,memory_kib,iterations,lanes,configured_memory_mib,mean_ms,median_ms,p95_ms,min_ms,max_ms"
+        "profile,memory_kib,iterations,lanes,configured_memory_mib,mean_ms,median_ms,min_ms,max_ms"
     );
 
     for profile in PROFILES {
