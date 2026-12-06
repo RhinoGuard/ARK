@@ -537,7 +537,7 @@ Issues #31–#34 are all closed with reason `not_planned`; they are not active o
 
 ### 12.3 Security Validation and sustained fuzzing
 
-The current PR #26/#27/#39 fuzz targets exercise real `ark-crypto` APIs, and their bounded smoke workflows passed on the recorded heads. These short smoke runs are not a sustained fuzz campaign. Issue #30's criterion is at least 30 minutes per target, with exact command/toolchain, bounded resource settings, corpus/seed provenance, logs/artifacts, and crash triage. That sustained evidence must be verified separately; do not mark it complete from smoke results.
+The current PR #26/#27/#39 fuzz targets exercise real `ark-crypto` APIs, and their bounded smoke workflows passed on the recorded heads. These short smoke runs are not a sustained fuzz campaign. Issue #30's criterion is at least 30 minutes per target, with exact command/toolchain, bounded resource settings, corpus/seed provenance, logs/artifacts, and crash triage. That sustained evidence must be verified separately; do not mark it complete from smoke results. The retrieved Issue #30 record is currently closed as `completed`, while its acceptance checklist still leaves the sustained-run criterion unchecked. Treat that closure/evidence mismatch as unresolved until the required run artifacts are located or the issue is explicitly reconciled; closure metadata alone is not proof.
 
 Ali's recorded reviews of PR #28 and #35 are `COMMENTED`, not approvals. The PR #51 review is also `COMMENTED` and is anchored to earlier head `fde16bd...`, not current head `927e4f2...`. The documentation PRs #22–#25 also still require their own updated review after these changes. No Foundation exit or merge approval is implied.
 
