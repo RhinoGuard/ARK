@@ -28,7 +28,7 @@ Subsystem accountability and CODEOWNERS routing are related but not identical. A
 
 Ownership does not grant unilateral merge authority, permit self-approval, or remove the need for independent review.
 
-## 3. Active CODEOWNERS mapping
+## 3. Proposed CODEOWNERS mapping
 
 The mapping below intentionally covers paths that exist on the inspected `main` branch. Multiple owners are listed to ensure that a PR author who is also a subsystem owner cannot leave a path with no eligible independent code owner.
 
