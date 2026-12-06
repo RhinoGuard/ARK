@@ -1,31 +1,33 @@
 # ARK repository ownership
 #
-# Owners below were verified to have repository write access on 2026-12-07.
+# All listed accounts were verified to have repository write access on 2026-12-07.
 # Keep this file limited to existing paths. Add ownership for a future crate
 # in the same change that introduces its real directory and approved owner.
 #
 # CODEOWNERS routes review requests. Mandatory enforcement is controlled
 # separately by the repository's active main-branch ruleset.
-# The last matching pattern wins.
+# The last matching pattern wins. With multiple owners, any one eligible
+# code owner can satisfy GitHub's CODEOWNERS approval requirement; this file
+# does not by itself enforce the two-reviewer policy for sensitive changes.
 
-# Default owner: systems engineering, integration, and repository governance.
-* @ElmanCod110
+# Default: systems engineering plus independent security-validation coverage.
+* @ElmanCod110 @alieliteworks-debug
 
-# Repository governance, agent instructions, and core foundation.
-/.github/ @ElmanCod110
-/AGENTS.md @ElmanCod110
-/CONTRIBUTING.md @ElmanCod110
-/SECURITY.md @ElmanCod110
-/crates/ark-core/ @ElmanCod110
-/docs/architecture/ @ElmanCod110
-/docs/development/ @ElmanCod110
-/docs/decisions/ADR-0005-core-foundation.md @ElmanCod110
+# Repository governance, agent instructions, and current Core foundation.
+/.github/ @ElmanCod110 @alieliteworks-debug
+/AGENTS.md @ElmanCod110 @alieliteworks-debug
+/CONTRIBUTING.md @ElmanCod110 @alieliteworks-debug
+/SECURITY.md @ElmanCod110 @alieliteworks-debug
+/crates/ark-core/ @ElmanCod110 @alieliteworks-debug
+/docs/architecture/ @ElmanCod110 @alieliteworks-debug
+/docs/development/ @ElmanCod110 @alieliteworks-debug
+/docs/decisions/ADR-0005-core-foundation.md @ElmanCod110 @alieliteworks-debug
 
-# Cryptography and key hierarchy.
-/docs/cryptography/ @ZeroTrace79
-/docs/decisions/ADR-0003-crypto-and-key-hierarchy.md @ZeroTrace79
+# Cryptography and key hierarchy: subsystem owner plus independent security reviewer.
+/docs/cryptography/ @ZeroTrace79 @alieliteworks-debug
+/docs/decisions/ADR-0003-crypto-and-key-hierarchy.md @ZeroTrace79 @alieliteworks-debug
 
-# Independent security validation, threat model, invariants, and test strategy.
-/docs/security/ @alieliteworks-debug
-/docs/testing/ @alieliteworks-debug
-/docs/architecture/SECURITY_INVARIANTS.md @alieliteworks-debug
+# Security validation, threat model, invariants, and test strategy.
+/docs/security/ @alieliteworks-debug @ElmanCod110
+/docs/testing/ @alieliteworks-debug @ElmanCod110
+/docs/architecture/SECURITY_INVARIANTS.md @alieliteworks-debug @ElmanCod110
