@@ -415,5 +415,22 @@ fn kdf_boundary_and_error_path_regression_suite() -> Result<(), HkdfError> {
         Err(Argon2Error::InvalidParameters)
     );
 
+    // RFC 9106 requires the structural relation m >= 8 * p.
+    // Keep this test-only KAT path bounded and reject malformed combinations.
+    assert_eq!(
+        derive_argon2id_rfc9106_kat(
+            &min_pw,
+            &min_salt,
+            b"",
+            b"",
+            Argon2idConfig {
+                memory_kib: 31,
+                iterations: 1,
+                lanes: 4,
+            }
+        ),
+        Err(Argon2Error::InvalidParameters)
+    );
+
     Ok(())
 }

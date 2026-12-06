@@ -62,11 +62,11 @@ This preserves the staged ancestry and avoids creating a second independent Cryp
 
 - PR #35 targets PR #28's selected Crypto branch and is 25 commits ahead / 0 behind at its current live head.
 - GitHub Actions run [#45646070514](https://github.com/RhinoGuard/ARK/actions/runs/45646070514) passed all six jobs on PR #35's current head: Windows, macOS, Ubuntu, Rust 1.85 MSRV, locked dependency audit, and commit validation.
-- The S-08 implementation in PR #51 passed the same six-job matrix in run [#47073054838](https://github.com/RhinoGuard/ARK/actions/runs/47073054838). The later handoff-only documentation refresh receives a fresh CI run on its resulting head.
+- Current PR #51 head `927e4f2cb2f8885faccb847c82eac16135f43bd4` passed the six-job matrix in run [#47664424889](https://github.com/RhinoGuard/ARK/actions/runs/47664424889). The cross-platform calibration run remains historical evidence from an earlier PR #51 head; it is not a calibration of the current head.
 - Argon2 calibration run [#47072971219](https://github.com/RhinoGuard/ARK/actions/runs/47072971219) passed on Ubuntu, Windows, and macOS. It ran six profiles with three warm-ups and fifteen timed samples per profile; raw outputs and runner metadata are retained as run artifacts linked from PR #51.
 - The harness reports configured Argon2 memory cost, not process peak RSS. Hosted runners do not represent constrained hardware, and no concurrent KDF memory-pressure test was run.
 - Local Cargo tests could not reach crates.io in this environment; the GitHub CI matrix passed formatting, builds, Clippy, and tests on all three OS jobs and MSRV.
-- Independent Security Validation remains mandatory. PR #35's review is `COMMENT`; reviewer `alieliteworks-debug` has been requested on PR #51, with no review submitted yet.
+- Independent Security Validation remains mandatory. PR #35 has a `COMMENT` review. PR #51 also has a `COMMENT` review on an earlier head; neither is an approval of the current integration head.
 
 ## 5. Explicit non-claims
 
@@ -78,6 +78,6 @@ This branch does not implement or claim OS CSPRNG salt generation, credential pe
 - [x] Crypto owner confirms the CCB-03 salt-generation ownership split in the E-03 comment on Issue #17.
 - [ ] Independent reviewer approves the KDF API/docs/tests and RNG ownership boundary.
 - [x] CI passes on PR #35's latest head (Run #45646070514, 6/6).
-- [x] Cross-platform benchmark workflow completed and artifacts were retained (Run #47072971219); independent review of results remains pending.
+- [x] Cross-platform benchmark workflow completed and artifacts were retained on an earlier PR #51 head (Run #47072971219); the evidence is historical and does not replace a current-head calibration.
 - [ ] Process peak-memory and representative constrained-hardware/concurrency evidence are collected or explicitly dispositioned.
 - [ ] Follow-ups #31–#34 remain linked; all four are currently closed as `not_planned`, so reopen or replacement authorization is needed to track remaining work.
