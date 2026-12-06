@@ -16,33 +16,37 @@ This document defines review ownership and the intended merge controls for ARK. 
 - Keep review requirements proportional while preserving stronger review for security-sensitive changes.
 - Avoid assigning owners to planned directories that do not yet exist.
 
-## 2. Current team ownership
+## 2. Current team accountability
 
-| GitHub account | Team role | Primary accountability |
+| GitHub account | Primary role | Primary accountability |
 |---|---|---|
 | `@ElmanCod110` | Systems Engineering / Project Integration | Core foundation, system architecture, integration, repository governance, and final coordination |
 | `@alieliteworks-debug` | Security Validation / Threat Model | Threat modeling, security invariants, independent security validation, negative testing, and fuzzing evidence |
 | `@ZeroTrace79` | Cryptography / Key Hierarchy | Cryptographic design and implementation, KDF, key hierarchy, and cryptography-specific contracts |
 
-Ownership identifies the person accountable for the subsystem's technical direction and review routing. It does not grant unilateral merge authority, permit self-approval, or remove the need for independent review.
+Subsystem accountability and CODEOWNERS routing are related but not identical. Ali is included as an independent security-validation code owner across the current repository so that changes authored by the systems owner can still receive an eligible code-owner review. Saleh is included on the cryptography-specific paths alongside Ali. Listing multiple owners does not make every listed person a subsystem implementation owner.
+
+Ownership does not grant unilateral merge authority, permit self-approval, or remove the need for independent review.
 
 ## 3. Active CODEOWNERS mapping
 
-The mapping below intentionally covers paths that exist on the inspected `main` branch.
+The mapping below intentionally covers paths that exist on the inspected `main` branch. Multiple owners are listed to ensure that a PR author who is also a subsystem owner cannot leave a path with no eligible independent code owner.
 
-| Existing path | Owner | Reason |
+| Existing path | CODEOWNERS | Accountability / review purpose |
 |---|---|---|
-| All paths not matched by a more specific rule | `@ElmanCod110` | Systems engineering, integration, and repository-level coordination |
-| `.github/`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md` | `@ElmanCod110` | Repository workflow, contributor policy, and governance |
-| `crates/ark-core/` | `@ElmanCod110` | The current materialized crate is the Core foundation |
-| `docs/architecture/` and `docs/development/` | `@ElmanCod110` | Architecture and engineering workflow |
-| `docs/decisions/ADR-0005-core-foundation.md` | `@ElmanCod110` | Accepted Core foundation decision |
-| `docs/cryptography/` and `docs/decisions/ADR-0003-crypto-and-key-hierarchy.md` | `@ZeroTrace79` | Cryptographic and key-hierarchy ownership |
-| `docs/security/`, `docs/testing/`, and `docs/architecture/SECURITY_INVARIANTS.md` | `@alieliteworks-debug` | Threat model, security validation, invariants, and testing strategy |
+| All paths not matched by a more specific rule | `@ElmanCod110`, `@alieliteworks-debug` | Systems ownership plus independent security-validation coverage |
+| `.github/`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md` | `@ElmanCod110`, `@alieliteworks-debug` | Repository workflow, contributor policy, and governance |
+| `crates/ark-core/` | `@ElmanCod110`, `@alieliteworks-debug` | Current materialized Core foundation and security-boundary review |
+| `docs/architecture/`, `docs/development/` | `@ElmanCod110`, `@alieliteworks-debug` | Architecture and engineering workflow |
+| `docs/decisions/ADR-0005-core-foundation.md` | `@ElmanCod110`, `@alieliteworks-debug` | Accepted Core foundation decision |
+| `docs/cryptography/`, `docs/decisions/ADR-0003-crypto-and-key-hierarchy.md` | `@ZeroTrace79`, `@alieliteworks-debug` | Cryptographic subsystem ownership plus independent security review |
+| `docs/security/`, `docs/testing/`, `docs/architecture/SECURITY_INVARIANTS.md` | `@alieliteworks-debug`, `@ElmanCod110` | Threat model, security validation, invariants, testing, and systems integration |
 
-The file uses a default owner followed by narrower path rules. In GitHub CODEOWNERS, the last matching rule takes precedence. The more specific entries therefore replace the default owner for their paths.
+The file uses a default owner followed by narrower path rules. In GitHub CODEOWNERS, the last matching rule takes precedence. The more specific entries therefore replace the default owner list for their paths.
 
 All three accounts were checked against the repository collaborator-permission endpoint on the inspection date: `@ElmanCod110` has admin access; `@alieliteworks-debug` and `@ZeroTrace79` have write access. CODEOWNERS owners must retain write access for review requests to work.
+
+GitHub treats a list of multiple code owners as an eligible owner set; it does not require every listed owner to approve. The CODEOWNERS requirement therefore provides at least one eligible owner review, not two approvals.
 
 ## 4. Planned components are not active ownership paths
 
