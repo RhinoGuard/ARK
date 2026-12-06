@@ -47,10 +47,10 @@ jobs:
         run: cargo +nightly check --manifest-path fuzz/Cargo.toml --bins
 
       - name: Run bounded Argon2id fuzz smoke
-        run: cargo +nightly fuzz run fuzz_argon2id -- -max_total_time=20 -rss_limit_mb=1024 -max_len=1040 -timeout=10
+        run: cargo +nightly fuzz run fuzz_argon2id -- -max_total_time=20 -rss_limit_mb=1024 -max_len=1152 -timeout=10
 
       - name: Run bounded HKDF fuzz smoke
-        run: cargo +nightly fuzz run fuzz_hkdf -- -max_total_time=20 -rss_limit_mb=1024 -max_len=1024 -timeout=10
+        run: cargo +nightly fuzz run fuzz_hkdf -- -max_total_time=20 -rss_limit_mb=1024 -max_len=1152 -timeout=10
 
       - name: Upload fuzz artifacts and corpus
         if: always()
