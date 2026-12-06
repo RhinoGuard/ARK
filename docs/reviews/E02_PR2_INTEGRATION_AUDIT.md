@@ -5,6 +5,8 @@
 **Reviewed PR:** [#2 — Rust Core foundation](https://github.com/RhinoGuard/ARK/pull/2)  
 **Audit mode:** GitHub metadata, source, history, review, CI, and ruleset inspection. No local Rust commands were executed as part of this audit.
 
+**Reading note:** Sections 5–11 contain dated historical snapshots. Use Section 12 for the current Crypto/Security Validation integration state and current governance disposition; older snapshots are not live status.
+
 ## 1. Disposition
 
 **Overall E-02 disposition: CHANGES REQUIRED for downstream Foundation integration.**
@@ -68,6 +70,8 @@ The active ruleset [ARK-Main-Protection](https://github.com/RhinoGuard/ARK/rules
 - bypass actors: none; current user bypass: never.
 
 The default branch endpoint reports protection enabled, while the classic branch-protection endpoint is disabled; the active repository ruleset is the relevant control source. No required-signatures rule is present in the retrieved ruleset. Consequently, PR workflow and linear history are enforced, but GitHub does not enforce an approval or CI-check gate through this ruleset. The repository's contributor/review policy is stricter than the configured minimum and should be honored manually until the ruleset is deliberately strengthened.
+
+The current `.github/CODEOWNERS` file contains comments and example handles only; it has no active ownership patterns. Enabling `require_code_owner_review` without first adding real, approved GitHub handles would therefore not create meaningful ownership enforcement. The ruleset also currently leaves stale-review dismissal, last-push approval, and review-thread resolution disabled. These are governance findings, not changes made by this documentation PR.
 
 **Policy finding — High (governance):** zero required approvals and zero required status checks allow a PR to satisfy GitHub's configured gate without an independent review or green CI requirement.  
 **Owner:** repository administrators / Systems Engineering.  
@@ -240,3 +244,42 @@ Fresh PR-triggered validation was run on GitHub's generated merge refs (base + P
 - PR #27 merge ref `53d290ddc5c0e993c1eea1da6c6e57e20ecc86d7`: ARK CI #44803521073 passed 6/6; bounded fuzz smoke #44803521085 passed (445 Argon2id executions; 3,210,071 HKDF executions).
 
 This confirms the synchronized stack's CI and bounded fuzz smoke, not a sustained fuzz campaign, independent owner approval, production readiness, or Foundation exit. CCB-01/06, CCB-03/04/05/07, independent security review, and repository governance gates remain open. PRs remain unmerged; no approval, issue closure, or ruleset change is implied.
+
+## 12. Current integration and governance reconciliation — 2026-12-06
+
+This section supersedes earlier dated downstream snapshots in Sections 5–11 where they describe PR #3 as the active Crypto path, treat Issues #31–#34 as open, or predate the current PR #28/#35/#51 stack.
+
+### 12.1 Selected Crypto and Security Validation paths
+
+The selected Crypto path is **PR #28 → PR #35 → PR #51**:
+
+| PR | Current head | Base | Current exact-head CI | State |
+|---|---|---|---|---|
+| [#28](https://github.com/RhinoGuard/ARK/pull/28) — hardened KDF API | `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9` | `main` | [#44775710932](https://github.com/RhinoGuard/ARK/actions/runs/44775710932), 6/6 success | Open, Draft |
+| [#35](https://github.com/RhinoGuard/ARK/pull/35) — KDF contract/calibration gates | `4e2891b5358a78bfb8e17ac9f2f9a87244e567ce` | PR #28 head | [#45646070514](https://github.com/RhinoGuard/ARK/actions/runs/45646070514), 6/6 success | Open |
+| [#51](https://github.com/RhinoGuard/ARK/pull/51) — S-08 hardening | `927e4f2cb2f8885faccb847c82eac16135f43bd4` | PR #35 head | [#47664424889](https://github.com/RhinoGuard/ARK/actions/runs/47664424889), 6/6 success | Open, Draft |
+
+PR #3 remains an older, divergent path and is not the selected integration route. It must not be merged independently or used as the source of current implementation claims. PRs #28, #35, and #51 remain unmerged; their green CI results do not constitute owner acceptance or merge approval.
+
+The Security Validation chain is separately staged: PR #26 is based on #28, PR #27 is based on #26, and PR #39 is based on #27. Their latest retrieved exact-head ARK CI and bounded fuzz-smoke workflows completed successfully. These smoke runs are not a sustained fuzz campaign and do not replace independent review.
+
+### 12.2 Current KDF findings and evidence boundaries
+
+- **F-28-01:** `HkdfIkm` no longer derives `PartialEq`/`Eq`; a compile-fail doctest checks that ordinary equality is unavailable.
+- **F-28-02:** Argon2 0.5's upstream `zeroize` feature is enabled. The pinned HKDF 0.12.4, HMAC 0.12.1, and SHA-2 0.10.9 dependencies do not expose a `zeroize` feature. Argon2's full memory-block array and HKDF/HMAC temporaries are not guaranteed to be wiped. No complete process-memory erasure claim is justified.
+- **F-28-04:** Optional HKDF salt is bounded at 64 bytes, rejects larger values with a fieldless error, and has boundary tests for empty, 64-byte, and 65-byte inputs.
+- **CCB-02:** The Crypto owner has explicitly accepted the six existing ARK/v1 purpose labels, semantics, and non-repurposing compatibility rules in PR #51. Independent security review remains separate.
+- **CCB-01/06:** Contract and regression coverage clarify that length is not entropy or provenance. The future key/credential producer still owns source provenance; the current wrapper does not attest it.
+- **CCB-03:** The ownership split is documented and confirmed: the future credential-lifecycle component obtains OS-CSPRNG bytes and persists/reuses salt; `ark-crypto` validates and derives only.
+- **CCB-04:** Cross-platform calibration artifacts were produced by run [#47076701738](https://github.com/RhinoGuard/ARK/actions/runs/47076701738) on PR #51's earlier head `fde16bd264f532d191010afc2aadd5858433fba0`. That evidence is not an exact-head calibration run for current PR #51 head `927e4f2...`. It measures configured Argon2 memory-block cost, not process peak RSS; representative constrained-hardware and concurrency-pressure evidence remains absent.
+- **CCB-05/07:** Service-level error mapping and authenticated persisted metadata/migration are explicitly deferred because those service and storage boundaries do not yet exist.
+
+Issues #31–#34 are currently closed with reason `not_planned`; they are not active open trackers. The future lifecycle, service, persistence, and broader resource-measurement work must be explicitly reactivated or assigned replacement tracking before those implementation stages begin. This audit does not reopen or close issues.
+
+### 12.3 Formal review and governance disposition
+
+Ali's formal reviews of PRs #28 and #35 are `COMMENTED`, not `APPROVED`. The PR #51 review is also `COMMENTED` and is anchored to the earlier head `fde16bd...`, not the current `927e4f2...` head. No current formal approval was found for this staged chain.
+
+The active ruleset `ARK-Main-Protection` (ID `27117937`) was re-read on 2026-12-06. It still requires zero approving reviews and zero status checks; Code Owner review, stale-review dismissal, last-push approval, and review-thread resolution are disabled. `.github/CODEOWNERS` still contains only commented examples and no active owner patterns.
+
+**Disposition:** E-02 remains **CHANGES REQUIRED** for governance and downstream integration. PR #2 itself remains merged and no blocking defect was identified in the audited Core scope. No ruleset, CODEOWNERS file, review, issue state, branch history, or merge state was changed by this audit update. Repository governance requires a separate explicit administrator decision; this PR must not imply that documenting the gap fixes it.
