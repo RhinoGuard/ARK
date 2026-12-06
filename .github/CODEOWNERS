@@ -1,9 +1,31 @@
-# Assign actual GitHub usernames before enabling mandatory CODEOWNERS review.
-# Do not invent owners. Security-sensitive paths should have at least two qualified reviewers.
+# ARK repository ownership
+#
+# Owners below were verified to have repository write access on 2026-12-07.
+# Keep this file limited to existing paths. Add ownership for a future crate
+# in the same change that introduces its real directory and approved owner.
+#
+# CODEOWNERS routes review requests. Mandatory enforcement is controlled
+# separately by the repository's active main-branch ruleset.
+# The last matching pattern wins.
 
-# Example after team handles are confirmed:
-# /crates/ark-crypto/ @security-architecture-owner @offensive-review-owner
-# /crates/ark-storage/ @systems-owner @offensive-review-owner
-# /crates/ark-policy/ @security-architecture-owner @offensive-review-owner
-# /platform/ @systems-owner @offensive-review-owner
-# /docs/security/ @security-architecture-owner @offensive-review-owner
+# Default owner: systems engineering, integration, and repository governance.
+* @ElmanCod110
+
+# Repository governance, agent instructions, and core foundation.
+/.github/ @ElmanCod110
+/AGENTS.md @ElmanCod110
+/CONTRIBUTING.md @ElmanCod110
+/SECURITY.md @ElmanCod110
+/crates/ark-core/ @ElmanCod110
+/docs/architecture/ @ElmanCod110
+/docs/development/ @ElmanCod110
+/docs/decisions/ADR-0005-core-foundation.md @ElmanCod110
+
+# Cryptography and key hierarchy.
+/docs/cryptography/ @ZeroTrace79
+/docs/decisions/ADR-0003-crypto-and-key-hierarchy.md @ZeroTrace79
+
+# Independent security validation, threat model, invariants, and test strategy.
+/docs/security/ @alieliteworks-debug
+/docs/testing/ @alieliteworks-debug
+/docs/architecture/SECURITY_INVARIANTS.md @alieliteworks-debug
