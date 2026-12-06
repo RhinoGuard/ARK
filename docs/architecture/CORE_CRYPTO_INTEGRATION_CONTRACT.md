@@ -2,10 +2,10 @@
 
 **Status:** PROPOSED — requires Crypto, Systems Engineering, and Security Validation owner review.  
 **Issue:** [#17 — E-03](https://github.com/RhinoGuard/ARK/issues/17)  
-**Baseline:** Accepted ADR-0005 and merged PR #2; current KDF source is tracked through PR #3 and the stacked Security Validation candidate PR #26. PR #3 and PR #26 remain unmerged.  
-**Last checked:** 2026-11-20.
+**Baseline:** Accepted ADR-0005 and merged PR #2; the selected KDF candidate is the staged PR #28 → PR #35 → PR #51 chain, with Security Validation descendants PR #26/#27/#39. PR #3 is an older divergent path and is not the selected merge route.  
+**Last checked:** 2026-12-06.
 
-> This is a subsystem boundary contract, not an implementation claim. PR #2 is merged. PR #3 remains open and has unresolved review/API findings. The contract does not make AEAD, key wrapping, key hierarchy, storage, or recovery available.
+> This is a subsystem boundary contract, not an implementation claim. PR #2 is merged. PRs #28, #35, and #51 remain unmerged and require independent review/acceptance. The contract does not make AEAD, key wrapping, a complete key hierarchy, storage, or recovery available.
 
 ## 1. Purpose and scope
 
@@ -51,7 +51,7 @@ higher-level service  ───────► ark-crypto
 
 The arrow means “may compile against.” It does not describe runtime authority or imply that Core should contain a generic crypto-provider abstraction.
 
-The KDF implementation can remain independent of Core today: the current KDF entry points operate on password/IKM bytes, validated KDF wrappers, contexts, and crypto-specific error types. Do not add an `ark-core` dependency merely to make the graph look connected.
+The KDF implementation can remain independent of Core today: the selected PR #28/#35/#51 candidate operates on password/IKM bytes, validated KDF wrappers, contexts, and crypto-specific error types. Do not add an `ark-core` dependency merely to make the graph look connected.
 
 ## 5. Data contract and ownership
 
@@ -76,11 +76,14 @@ The KDF implementation can remain independent of Core today: the current KDF ent
 - HKDF input must be high-entropy cryptographic key material, such as a key produced by the approved key-generation/KDF path or the OS CSPRNG. It must not be a raw human password.
 - The current `HkdfIkm` wrapper checks a minimum of 16 bytes and redacts its `Debug` representation. This wrapper is borrowed and does not own or zeroize the source bytes.
 - A 16-byte length floor cannot establish provenance or entropy. The upstream component creating the key remains responsible for the origin, scope, lifetime, and zeroization of the source material.
+- The current `HkdfIkm` wrapper deliberately does not implement ordinary `PartialEq`/`Eq`; secret-bearing wrappers must not derive short-circuiting equality. If equality is ever required, it needs an explicitly reviewed constant-time comparison primitive.
+- Regression coverage demonstrates that length validation is not entropy/provenance validation. The wrapper is not a source attestation mechanism.
 - The currently documented recommended size is 32 bytes. The owning Crypto design must decide whether 16-byte material remains acceptable for every purpose or whether production derivation should require a stronger typed source.
 
 ### 5.4 HKDF salt, context, and output
 
 - HKDF salt is distinct from the Argon2 password salt. It is optional in the current API; omission follows RFC 5869's zero-salt default. This default does not make low-entropy IKM safe.
+- The optional HKDF salt is bounded to 64 bytes by the current production API. Values above the bound fail with a fieldless error; empty salt remains a valid tested input. This is separate from the Argon2 salt's 16–64 byte contract.
 - `ARK/v1/<purpose>` is the current context namespace. The exact accepted purpose set and whether extension contexts are permitted remain an explicit decision (see Section 9).
 - The current KDF returns a 32-byte output in a zeroizing owner. Callers should transfer ownership where possible, minimize copies, and avoid storing raw derived key bytes.
 - The HKDF output is a derived key, not a permission grant, identity, or stable user identifier.
@@ -110,7 +113,9 @@ Never convert an OS error string, dependency error, credential bytes, key bytes,
 3. Borrowed wrappers such as `HkdfIkm` validate shape and reduce accidental misuse; they do not assume ownership and cannot scrub the underlying buffer.
 4. Any future owned key type must define construction source, allowed purposes, clone/copy behavior, drop/zeroization behavior, and whether it may cross process or persistence boundaries.
 5. Crypto errors and debug formatting must remain secret-safe. Core's fixed error code does not automatically sanitize private Crypto diagnostics.
-6. A future key-wrap or storage design must define key rotation, nonce lifecycle, crash behavior, and persistence separately; none is implied by the current KDF types.
+6. Secret-bearing wrappers must not derive ordinary short-circuiting `PartialEq`/`Eq`; if equality is unavoidable, use a reviewed constant-time primitive.
+7. Argon2 0.5's upstream `zeroize` feature is enabled in the current candidate. The pinned HKDF 0.12.4, HMAC 0.12.1, and SHA-2 0.10.9 crates do not expose a `zeroize` feature, and Argon2's complete memory-block array is not guaranteed wiped. Returned derived outputs are zeroizing, but this is not a complete process-memory erasure guarantee.
+8. A future key-wrap or storage design must define key rotation, nonce lifecycle, crash behavior, and persistence separately; none is implied by the current KDF types.
 
 ## 8. Versioning and compatibility
 
@@ -257,3 +262,44 @@ PR-triggered validation tested GitHub's generated merge refs:
 - PR #27 merge ref `53d290ddc5c0e993c1eea1da6c6e57e20ecc86d7`: ARK CI #44803521073 passed 6/6; bounded fuzz smoke #44803521085 passed (445 Argon2id and 3,210,071 HKDF executions).
 
 These checks establish successful validation of the staged PR merge results. They do not resolve the contract decisions below: IKM entropy/provenance (CCB-01/06), CSPRNG ownership (CCB-03), supported-platform calibration (CCB-04), service-level sanitized errors (CCB-05), or authenticated persisted KDF metadata/migration (CCB-07). The six registered purposes (CCB-02) still require owner acceptance. This contract remains PROPOSED; no merge, independent approval, or Foundation exit is implied.
+
+## 14. Current implementation and decision reconciliation — 2026-12-06
+
+This section supersedes the older PR #3 / PR #26-only snapshots in Sections 12–13. Those sections remain historical records, not current branch or review status.
+
+### 14.1 Selected implementation chain and exact-head validation
+
+| PR | Role | Exact current head | Exact-head ARK CI |
+|---|---|---|---|
+| [#28](https://github.com/RhinoGuard/ARK/pull/28) | Hardened KDF production API, based on `main` | `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9` | [#44775710932](https://github.com/RhinoGuard/ARK/actions/runs/44775710932), 6/6 success |
+| [#35](https://github.com/RhinoGuard/ARK/pull/35) | Contract and calibration follow-up, based on #28 | `4e2891b5358a78bfb8e17ac9f2f9a87244e567ce` | [#45646070514](https://github.com/RhinoGuard/ARK/actions/runs/45646070514), 6/6 success |
+| [#51](https://github.com/RhinoGuard/ARK/pull/51) | S-08 hardening, based on #35 | `927e4f2cb2f8885faccb847c82eac16135f43bd4` | [#47664424889](https://github.com/RhinoGuard/ARK/actions/runs/47664424889), 6/6 success |
+
+All three PRs remain open and unmerged; #28 and #51 are Draft. PR #3 remains divergent and is not an independent merge path. Passing CI validates the exact recorded heads; it does not establish a formal approval or Foundation exit.
+
+### 14.2 Implemented contract hardening
+
+- **Secret equality:** `HkdfIkm` no longer derives `PartialEq` or `Eq`; a compile-fail doctest prevents accidental ordinary equality use.
+- **Zeroization boundary:** Argon2 0.5's `zeroize` feature is enabled. The pinned HKDF 0.12.4, HMAC 0.12.1, and SHA-2 0.10.9 crates expose no `zeroize` feature. The complete Argon2 memory-block array and HKDF/HMAC temporary state are not guaranteed wiped. Do not claim complete memory erasure.
+- **HKDF salt bound:** optional salt is capped at 64 bytes; 65-byte input fails with a fieldless error. Tests cover empty, 64-byte, and 65-byte cases.
+- **IKM provenance:** the contract and regression tests state that length is not entropy or provenance. The future producer remains responsible for ensuring approved source material.
+- **HKDF purpose registry:** the Crypto owner explicitly accepted the six existing ARK/v1 labels, semantics, and compatibility/non-repurposing rules in PR #51. Independent Security Validation remains separate.
+
+### 14.3 Ownership and deferred gates
+
+| Gate | Current disposition | Remaining responsibility |
+|---|---|---|
+| CCB-01/06 — IKM source/provenance | Partially mitigated and accurately documented; not technically attested by `HkdfIkm` | Future credential/key-lifecycle producer enforces approved source provenance |
+| CCB-02 — six purposes | Crypto-owner acceptance recorded in PR #51 | Independent Security Validation review remains required |
+| CCB-03 — salt/CSPRNG ownership | Ownership boundary confirmed: KDF validates/derives; future credential lifecycle obtains OS-CSPRNG bytes and persists/reuses salt | OS RNG and credential lifecycle are not implemented in the current workspace |
+| CCB-04 — Argon2 calibration | Six-profile cross-platform run completed on Windows, Linux, and macOS on earlier PR #51 head `fde16bd...`; raw artifacts retained | Current head `927e4f2...` has not had a fresh calibration run; peak RSS, constrained hardware, and concurrent pressure are not evidenced |
+| CCB-05 — service-level errors | Explicitly deferred; no service/auth/session/broker boundary exists | Future service owner; Issue #32 is closed as `not_planned`, so replacement tracking is needed before implementation |
+| CCB-07 — persisted metadata/migration | Explicitly deferred; no storage/credential persistence boundary exists | Future Storage/credential-lifecycle owner; Issue #33 is closed as `not_planned`, so replacement tracking is needed before implementation |
+
+Issues #31 and #34 are also closed as `not_planned`; no issue was reopened by this update. Do not describe #31–#34 as active open trackers.
+
+### 14.4 Review and acceptance status
+
+PR #23 remains **PROPOSED**. Its latest recorded independent review is `COMMENTED`, not `APPROVED`. The recorded reviews of PRs #28 and #35 are also comments, not approvals. PR #51 has a `COMMENTED` review anchored to its earlier `fde16bd...` head; that review does not certify the current `927e4f2...` head.
+
+No merge, issue-state change, or repository-policy change is implied. This contract becomes an accepted cross-subsystem contract only after the responsible owners and independent Security Validation reviewer record their decisions on the exact final implementation/document heads.
