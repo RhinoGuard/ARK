@@ -1,5 +1,7 @@
 # ARK Next-Stage Architecture Roadmap and Foundation Exit Gates
 
+**Status note:** Sections 10–11 preserve dated historical snapshots. Section 12 is the current 2026-12-06 integration and exit-gate disposition; do not use older PR #3/#26-only snapshots as live status.
+
 **Status:** Proposed engineering roadmap; owner review required.  
 **Issue:** [#19 — E-05](https://github.com/RhinoGuard/ARK/issues/19)  
 **Baseline checked:** 2026-11-20  
@@ -66,13 +68,16 @@ The Foundation is considered stable only when **all mandatory gates below** have
 
 ### F2 — Crypto KDF integration contract
 
-- [ ] PR #3 is synchronized with current `main`; compare state is no longer stale/diverged at the time of final review.
-- [ ] Existing formal `CHANGES_REQUESTED` findings are answered and a fresh independent review records the final disposition.
+- [ ] The selected Crypto chain is reviewed and integrated in dependency order: PR #28 (based on `main`) → PR #35 (based on #28) → PR #51 (based on #35). Exact current heads and CI are recorded in Section 12; all remain unmerged.
+- [ ] PR #3 is explicitly retained as the older divergent path and is not merged independently, rebased destructively, or treated as the current implementation source.
+- [ ] Independent Security Validation records a fresh formal disposition on the exact final heads. Existing `COMMENTED` reviews, including the PR #51 review on its earlier `fde16bd...` head, are not approvals.
 - [ ] RFC 9106 Argon2id and RFC 5869 HKDF known-answer tests run in CI; production builds do not export test/conformance escape hatches.
-- [ ] The production HKDF API makes approved IKM handling explicit. A minimum length is not represented as proof of entropy or source provenance.
-- [ ] HKDF purpose/context grammar is explicit, canonical, versioned, and tested. Closed-enum versus extensible-purpose behavior is decided by Crypto with Systems Engineering and Security Validation review.
-- [ ] Argon2 salt validation is distinct from salt generation. The CSPRNG provider, caller contract, and uniqueness domain are documented before persistent wrappers depend on them.
-- [ ] Parameter defaults and hard ceilings are documented as provisional or calibrated. Performance/resource evidence covers named target hardware/classes and supported platforms, not only one developer machine.
+- [ ] The production HKDF API uses the typed IKM boundary and accurately states that minimum length does not prove entropy or source provenance; the upstream key producer remains accountable for approved source material.
+- [ ] The six canonical `ARK/v1` HKDF purposes and their semantics/compatibility rules are accepted by the Crypto owner and covered by regression tests; independent Security Validation remains required.
+- [ ] Argon2 salt validation is distinct from generation. The ownership split is documented: future credential lifecycle obtains OS-CSPRNG bytes, persists the exact salt, and reuses it on unlock. No RNG implementation is claimed in `ark-crypto`.
+- [ ] Optional HKDF salt is bounded to 64 bytes and rejects larger values; regression tests cover empty, 64-byte, and 65-byte inputs.
+- [ ] Secret-bearing wrappers do not derive ordinary short-circuiting `PartialEq`/`Eq`. Argon2's upstream `zeroize` feature is enabled, while pinned HKDF/HMAC/SHA-2 dependencies expose no such feature; no complete intermediate-memory wipe is claimed.
+- [ ] Parameter defaults and hard ceilings are documented as provisional or calibrated. Cross-platform calibration artifacts exist for an earlier PR #51 head on Windows/Linux/macOS; current-head rerun, representative constrained hardware, process peak RSS, and concurrent pressure remain outstanding.
 - [ ] Crypto errors are translated at a deliberate service boundary into fixed Core error codes; no secret or low-level sensitive diagnostic crosses into `ArkError` or logs.
 - [ ] API documentation does not imply that KDF success is password authentication, authorization, session establishment, or key hierarchy completion.
 
@@ -81,7 +86,7 @@ The Foundation is considered stable only when **all mandatory gates below** have
 - [ ] Owner-specific A-01..A-06 artifacts are ported onto clean current-main branches/PRs without replaying the historical Core foundation commit set.
 - [ ] Core security and negative tests compile and execute in the actual current workspace.
 - [ ] KDF fuzz targets call the real `ark-crypto` production API entry points. Local reimplementations or simulations of bounds are not counted as API fuzzing.
-- [ ] Fuzz evidence records exact commit, command, target, corpus/seed policy, duration, and outcome. No unexecuted fuzzing is described as passing.
+- [ ] Fuzz evidence records exact commit, command, target, corpus/seed policy, duration, and outcome. The 20–21 second CI smoke workflows are explicitly smoke-only; sustained validation requires at least 30 minutes per target with retained logs/corpus and triage. No unexecuted fuzzing is described as passing.
 - [ ] Adversarial tests are integrated into the current `crates/ark-crypto` layout; no separate root Cargo project or unrelated README removal is imported.
 - [ ] KDF threat model, traceability matrix, and independent Crypto review are updated against the code actually proposed/merged, not a superseded implementation.
 - [ ] Every one of the 32 security invariants has a traceability entry with owner, enforcement component, test/evidence status, failure behavior, and known limitation. Unimplemented requirements are explicitly marked unimplemented; they are not required to be falsely marked complete at Foundation exit.
@@ -340,11 +345,11 @@ No person should approve their own implementation. The author of a security-sens
 
 | Risk | Severity | Gate / mitigation | Owner |
 |---|---|---|---|
-| PR #3 remains behind the current integration baseline and retains formal changes-requested review; a separate hardened candidate is staged but not merged | High | Port/reconcile the hardened API into the owner-maintained PR #3, synchronize against main, answer every formal finding, obtain fresh independent review and run CI on final head | Crypto |
+| Selected PR #28 → #35 → #51 Crypto chain remains unmerged; PR #3 is divergent and not selected | High | Preserve the selected stack, verify exact-head CI and all review findings, obtain fresh independent review, then integrate in dependency order; do not merge PR #3 separately | Crypto + Systems Engineering |
 | KAT/conformance helpers exposed in production API | High | Restrict to test-only/internal scope; preserve KAT coverage | Crypto |
 | HKDF raw IKM API permits callers to mistake length for trusted provenance | High | Resolve in E-03, narrow production API, test misuse boundaries | Crypto + Systems Engineering |
-| HKDF custom purpose grammar is wider than documented closed purpose set | Medium/High | Decide and enforce closed or formally extensible namespace | Crypto + Systems Engineering |
-| Historical Ali KDF fuzz targets simulated local checks rather than exercise crypto implementation | High (historical issue; replacement available) | Replacement API-connected targets in Draft PR #26 call real `ark-crypto`; bounded smoke #7 passed. Keep the issue open until owner review and a longer campaign/corpus triage are accepted | Security Validation + Crypto |
+| Six HKDF purpose semantics have Crypto-owner acceptance but still require independent Security Validation | Medium | Preserve the accepted six-label registry and compatibility rules; obtain independent review on the final current head | Crypto + Security Validation |
+| Historical Ali KDF fuzz targets simulated local checks rather than exercise crypto implementation | Historical finding; replacement API-connected targets exist | Current PR #26/#27/#39 descendants exercise real `ark-crypto` APIs and bounded smoke workflows pass; sustained campaign (at least 30 minutes per target), crash/corpus triage, and independent review remain separate evidence gates | Security Validation + Crypto |
 | Security Validation branches contain old Foundation history | Medium | Rebuild clean main-based branches; port only relevant owner artifacts | Security Validation |
 | Ruleset does not require approvals or status checks | High (governance) | Enforce manually; create separate policy proposal and obtain repository-owner decision | Repository admins / Systems Engineering |
 | Storage nonce/transaction/crash semantics are not specified | Critical before Storage implementation | Dedicated ADRs, fault injection, independent review before shipping data path | Storage + Crypto |
@@ -413,13 +418,13 @@ The following are still mandatory before F0–F5 can be accepted together:
 4. CCB-03/04/05/07: decide CSPRNG/salt generation ownership, calibrate Argon2 per supported platform, define the Core/service error mapping, and design authenticated persisted KDF metadata/migration before dependent formats.
 5. A-06 needs Ali's fresh independent review; Saleh must respond to the current Crypto findings. Neither role is replaced by Systems Engineering reconciliation documents.
 6. A-05 has only bounded 20-second smoke evidence; sustain/extend fuzzing and retain crash/corpus triage before wider acceptance.
-7. No `cargo audit`, target-platform KDF benchmark/resource campaign, global concurrent Argon2 admission-control validation, AEAD/wrapping/nonce lifecycle, storage, identity, policy, broker, filesystem enforcement, or recovery implementation is evidenced by these KDF checks.
+7. Current PR #28/#35/#51 exact-head ARK CI includes the locked dependency-audit job, and cross-platform Argon2 calibration artifacts exist on an earlier PR #51 head. These do not establish current-head calibration, process peak RSS, constrained-hardware suitability, global concurrent Argon2 admission control, AEAD/wrapping/nonce lifecycle, storage, identity, policy, broker, filesystem enforcement, or recovery implementation.
 8. Repository rules still require zero approving reviews and no required status checks. That governance gap remains a separate administrator decision and must be manually enforced meanwhile.
 
 **Decision:** Foundation exit is **not approved** by this roadmap update. The current progress validates selected staged KDF tests and fuzz smoke, not full Foundation integration, owner acceptance, or production security.
 
 
-## 14. Revalidation after hardened Crypto PR creation (2026-11-20)
+## 11. Revalidation after hardened Crypto PR creation (2026-11-20)
 
 ### Current staged PR stack
 
@@ -499,3 +504,45 @@ This establishes successful cross-platform CI, locked dependency audit, and boun
 - Independent security/owner review, sustained fuzzing, and repository governance/required-check policy.
 
 **Foundation exit remains NOT APPROVED.** The stack is now ancestry-complete and its fresh PR merge-result checks are green, but the open contract, independent-review, and governance gates still block Foundation acceptance. No PR was merged, no formal approval was submitted, no issue was closed, and no ruleset was changed by this update.
+
+## 12. Current integration and Foundation exit disposition — 2026-12-06
+
+This section supersedes the older current-status snapshots in Section 10 and the dated staged-stack addenda in Section 11. Historical run results remain useful only for the exact heads they identify.
+
+### 12.1 Selected branch graph and exact-head CI
+
+| PR | Role / dependency | Exact current head | Exact-head ARK CI | Current state |
+|---|---|---|---|---|
+| [#28](https://github.com/RhinoGuard/ARK/pull/28) | Hardened Crypto/KDF, based on `main` | `3ab35c3acf00d0dbd4df7e14ec0fc199e904a2a9` | [#44775710932](https://github.com/RhinoGuard/ARK/actions/runs/44775710932), 6/6 success | Open, Draft |
+| [#35](https://github.com/RhinoGuard/ARK/pull/35) | Contract/calibration follow-up, based on #28 | `4e2891b5358a78bfb8e17ac9f2f9a87244e567ce` | [#45646070514](https://github.com/RhinoGuard/ARK/actions/runs/45646070514), 6/6 success | Open |
+| [#51](https://github.com/RhinoGuard/ARK/pull/51) | S-08 hardening, based on #35 | `927e4f2cb2f8885faccb847c82eac16135f43bd4` | [#47664424889](https://github.com/RhinoGuard/ARK/actions/runs/47664424889), 6/6 success | Open, Draft |
+
+PR #3 remains the older divergent Crypto path and is not to be merged independently. The Security Validation descendants are PR #26 (based on #28), #27 (based on #26), and #39 (based on #27); their current exact-head ARK CI and bounded fuzz-smoke workflows have passed. None of these PRs is merged by this roadmap update.
+
+### 12.2 Current KDF contract and evidence status
+
+| Gate | Verified disposition | Remaining gate |
+|---|---|---|
+| F-28-01 — secret equality | `HkdfIkm` no longer implements ordinary `PartialEq`/`Eq`; compile-fail doctest added | Independent review on exact final source heads |
+| F-28-02 — zeroization | Argon2 0.5 `zeroize` feature enabled; pinned HKDF/HMAC/SHA-2 crates expose no `zeroize` feature | Full Argon2 memory-block array and HKDF/HMAC temporaries are not guaranteed wiped; no complete memory-erasure claim |
+| F-28-04 — HKDF salt bound | Optional HKDF salt capped at 64 bytes; empty/64/65-byte boundary tests | Independent review on exact final source heads |
+| CCB-01/06 — IKM provenance | Typed wrapper and regression/documentation make clear that length is not entropy/provenance | Future key/credential producer must enforce approved source provenance |
+| CCB-02 — HKDF purpose registry | Crypto owner accepted the six exact ARK/v1 labels, semantics, and compatibility/non-repurposing rules in PR #51 | Independent Security Validation review |
+| CCB-03 — salt/CSPRNG ownership | Ownership split confirmed: KDF validates/derives; future credential lifecycle obtains OS-CSPRNG salt and persists/reuses it | OS RNG and credential lifecycle are not implemented |
+| CCB-04 — calibration | Six-profile cross-platform artifacts collected on Windows/Linux/macOS on earlier PR #51 head `fde16bd...` | No fresh calibration on current `927e4f2...`; no peak-RSS, constrained-hardware, or concurrent-pressure evidence |
+| CCB-05 — service errors | Explicitly deferred; no service/auth/session/broker boundary exists | Issue #32 is closed as `not_planned`; replacement tracking needed when service work starts |
+| CCB-07 — persisted metadata | Explicitly deferred; no storage/credential persistence subsystem exists | Issue #33 is closed as `not_planned`; replacement tracking needed when storage work starts |
+
+Issues #31–#34 are all closed with reason `not_planned`; they are not active open trackers. No issue was reopened. Any future work on OS-CSPRNG integration, service errors, authenticated metadata/migration, or broader calibration must be assigned explicit replacement tracking before that work begins.
+
+### 12.3 Security Validation and sustained fuzzing
+
+The current PR #26/#27/#39 fuzz targets exercise real `ark-crypto` APIs, and their bounded smoke workflows passed on the recorded heads. These short smoke runs are not a sustained fuzz campaign. Issue #30's criterion is at least 30 minutes per target, with exact command/toolchain, bounded resource settings, corpus/seed provenance, logs/artifacts, and crash triage. That sustained evidence must be verified separately; do not mark it complete from smoke results.
+
+Ali's recorded reviews of PR #28 and #35 are `COMMENTED`, not approvals. The PR #51 review is also `COMMENTED` and is anchored to earlier head `fde16bd...`, not current head `927e4f2...`. The documentation PRs #22–#25 also still require their own updated review after these changes. No Foundation exit or merge approval is implied.
+
+### 12.4 Governance and final disposition
+
+The active `ARK-Main-Protection` ruleset still requires zero approving reviews and an empty required-status-check list; Code Owner review, stale-review dismissal, last-push approval, and review-thread resolution are disabled. `.github/CODEOWNERS` contains commented examples only and no active owner patterns. This remains a separate repository-administrator decision and is not fixed by documentation updates.
+
+**Foundation exit remains NOT APPROVED.** The current staged KDF stack has green exact-head CI, but independent reviews, sustained fuzz evidence, calibration limitations, future service/storage ownership, and repository governance gates remain. No PR was merged, no issue state was changed, and no repository protection setting was modified by this roadmap update.
