@@ -101,8 +101,29 @@ CI success is necessary evidence for the checks that ran; it is not an independe
 
 ## 6. Required merge controls for the main branch
 
-The active ruleset inspected on 2026-12-07 is `ARK-Main-Protection`, scoped to the default branch and enforced. It currently enables deletion protection, non-fast-forward protection, and linear history. However, its pull-request rule currently has **zero required approving reviews**, does not require CODEOWNER review, does not dismiss stale approvals, does not require approval of the most recent reviewable push, and does not require review-thread resolution. Its required-status-check list is empty.
+The active ruleset inspected on 2026-12-07 is `ARK-Main-Protection` (ID `27117937`), scoped to `~DEFAULT_BRANCH` and set to `active` enforcement. Its observed configuration is:
 
+| Current rule or parameter | Observed value |
+|---|---|
+| Pull request rule | Present |
+| Required approving reviews | 0 |
+| Required CODEOWNER review | Disabled |
+| Dismiss stale reviews on push | Disabled |
+| Require approval of most recent reviewable push | Disabled |
+| Require review-thread resolution | Disabled |
+| Explicit required reviewer list | Empty |
+| Review dismissal restriction | Disabled |
+| Extra approval for unattributed changes | Enabled |
+| Allowed merge methods in the ruleset | `merge`, `squash`, `rebase` |
+| Required status checks | Empty |
+| Strict required status checks | Disabled |
+| Do not enforce required checks on creation | Disabled |
+| Deletion protection | Enabled |
+| Non-fast-forward protection | Enabled |
+| Required linear history | Enabled |
+| Bypass actors | None; current-user bypass is `never` |
+
+The enabled extra-approval rule for unattributed changes is recorded as observed; do not treat it as a substitute for CODEOWNER review or the security-sensitive pair-review rule. The current Ruleset's merge-method allowlist includes merge commits, but the separate required-linear-history rule remains in force; follow the repository's linear-history-compatible merge guidance.
 The intended configuration to apply after this policy is accepted is:
 
 | Control | Intended value |
