@@ -12,7 +12,7 @@
 
 Current PR #51 head: `adf07bde8f8a954fe91537af3bb5b471292cae64` (open, Draft). Saturday cleanup is pushed on this head. The independent review on prior head `fde16bd264` is `COMMENT`, not approval. Findings F-28-01, F-28-02, and F-28-04 are implemented and covered by the previously recorded CI run; review remains a comment, and Issue #38 remains open pending PR merge.
 
-Calibration evidence on prior head: CI [#47076725616](https://github.com/RhinoGuard/ARK/actions/runs/47076725616); cross-platform calibration [#47076701738](https://github.com/RhinoGuard/ARK/actions/runs/47076701738), artifacts for Windows, Ubuntu, and macOS linked below. The calibration reports configured Argon2 memory-block cost, not process peak RSS. No peak-RSS, concurrent-pressure, or constrained-hardware measurement is claimed. These prior runs do not validate the current head; fresh CI/calibration remains an owner follow-up.
+Calibration evidence on prior head `fde16bd264f532d191010afc2aadd5858433fba0`: CI [#47076725616](https://github.com/RhinoGuard/ARK/actions/runs/47076725616); cross-platform calibration [#47076701738](https://github.com/RhinoGuard/ARK/actions/runs/47076701738), artifacts for Windows, Ubuntu, and macOS linked below. The calibration reports configured Argon2 memory-block cost, not process peak RSS. No peak-RSS, concurrent-pressure, or constrained-hardware measurement is claimed.
 
 ## Executive summary
 
@@ -47,17 +47,19 @@ Follow-up Issues #31–#34 are currently closed with reason `not_planned`. They 
 
 ## Validation and calibration evidence
 
-- PR #51 head `fde16bd264f532d191010afc2aadd5858433fba0` passed all six jobs in [ARK CI run #47076725616](https://github.com/RhinoGuard/ARK/actions/runs/47076725616): Windows, Ubuntu, macOS, Rust 1.85 MSRV, locked dependency audit, and commit-message validation. Formatting, workspace build, Clippy, and tests passed in all OS jobs and MSRV.
+- Current PR #51 head `927e4f2cb2f8885faccb847c82eac16135f43bd4` passed GitHub Actions [ARK CI run #47664424889](https://github.com/RhinoGuard/ARK/actions/runs/47664424889) (`success`). This is the exact current-head CI evidence.
+- Prior PR #51 head `fde16bd264f532d191010afc2aadd5858433fba0` passed all six CI jobs in [run #47076725616](https://github.com/RhinoGuard/ARK/actions/runs/47076725616): Windows, Ubuntu, macOS, Rust 1.85 MSRV, locked dependency audit, and commit-message validation. Formatting, workspace build, Clippy, and tests passed in all OS jobs and MSRV.
 - The same exact head passed [Argon2id calibration run #47076701738](https://github.com/RhinoGuard/ARK/actions/runs/47076701738) on Windows, Ubuntu, and macOS. Command: `cargo bench -p ark-crypto --bench argon2id_calibration`. Each of six profiles used three warm-ups and fifteen timed samples. Raw output and runner metadata: [Windows](https://api.github.com/repos/RhinoGuard/ARK/actions/artifacts/15704895456/zip), [Ubuntu](https://api.github.com/repos/RhinoGuard/ARK/actions/artifacts/15703273447/zip), [macOS](https://api.github.com/repos/RhinoGuard/ARK/actions/artifacts/15703183705/zip).
-- These are historical exact-head results. The Saturday documentation/workflow cleanup commit has not yet received its own CI/calibration run.
+- Calibration results are historical and apply to `fde16bd264...`; no calibration run is recorded for `927e4f2...`.
 - The harness reports configured Argon2 memory-block cost, not process peak RSS. Hosted runner labels do not establish stable CPU/RAM profiles. No constrained-device or concurrent KDF memory-pressure run was performed.
-- Local Cargo tests could not access crates.io from this environment. CI above ran and passed the tests on all three platforms and MSRV.
+- Local Cargo tests could not access crates.io from this environment. The exact-head CI run above completed successfully.
 
 ## PR and handoff status
 
 - PR #28 remains the selected hardened candidate.
 - PR #35 remains the contract/calibration continuation stacked on PR #28. Its current head passed all six CI jobs in [run #45646070514](https://github.com/RhinoGuard/ARK/actions/runs/45646070514).
 - PR #51 remains open and Draft, based on PR #35's branch. Independent Security Validation review #6177307842 is `COMMENT`, not `APPROVE`; Issue #38 remains open pending merge.
+- Current PR #51 head is `927e4f2cb2f8885faccb847c82eac16135f43bd4`; exact-head CI run #47664424889 succeeded. The latest calibration evidence remains on prior head `fde16bd264f532d191010afc2aadd5858433fba0`.
 - PR #3 remains divergent from PR #28 and is not proposed as a separate merge path. Neither branch was rewritten.
 - PRs #26 and #27 retain their staged ancestry; this work did not edit or merge them.
 - No AEAD, key wrapping, nonce lifecycle, storage, credential lifecycle, recovery, or service implementation is claimed.
