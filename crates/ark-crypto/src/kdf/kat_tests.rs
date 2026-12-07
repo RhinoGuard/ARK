@@ -26,8 +26,9 @@ use super::argon2id::derive_argon2id_rfc9106_kat;
 use super::hkdf_sha256::{HKDF_SHA256_MAX_OUTPUT_LEN, hkdf_sha256_rfc5869_expand};
 use super::{
     Argon2Error, Argon2idConfig, HkdfContext, HkdfError, HkdfIkm, HkdfKeyPurpose, KEY_LEN,
-    MAX_CONTEXT_LEN, MAX_ITERATIONS, MAX_LANES, MAX_MEMORY_KIB, MAX_PASSWORD_LEN, MAX_SALT_LEN,
-    MIN_IKM_LEN, MIN_MEMORY_KIB, MIN_SALT_LEN, derive_kek, derive_purpose_subkey,
+    MAX_CONTEXT_LEN, MAX_HKDF_SALT_LEN, MAX_ITERATIONS, MAX_LANES, MAX_MEMORY_KIB,
+    MAX_PASSWORD_LEN, MAX_SALT_LEN, MIN_IKM_LEN, MIN_MEMORY_KIB, MIN_SALT_LEN, derive_kek,
+    derive_purpose_subkey,
 };
 
 /// Secret-safe slice comparison helper that returns a boolean without formatting
@@ -301,6 +302,25 @@ fn kdf_secret_wrappers_redact_debug_output() -> Result<(), Argon2Error> {
 fn hkdf_ikm_length_validation_does_not_claim_entropy() {
     let low_entropy_fixture = [0_u8; MIN_IKM_LEN];
     assert!(HkdfIkm::from_slice(&low_entropy_fixture).is_ok());
+}
+
+/// Ensures the public HKDF path bounds optional salt before deriving.
+#[test]
+fn hkdf_optional_salt_length_is_bounded() -> Result<(), HkdfError> {
+    let ikm_bytes = [0x51_u8; KEY_LEN];
+    let ikm = HkdfIkm::from_key_array(&ikm_bytes);
+    let max_salt = [0xA7_u8; MAX_HKDF_SALT_LEN];
+    assert!(derive_purpose_subkey(ikm, Some(&max_salt), HkdfKeyPurpose::ProjectKey).is_ok());
+
+    let oversized_salt = [0xA7_u8; MAX_HKDF_SALT_LEN + 1];
+    assert_eq!(
+        derive_purpose_subkey(ikm, Some(&oversized_salt), HkdfKeyPurpose::ProjectKey),
+        Err(HkdfError::SaltTooLong)
+    );
+
+    // RFC 5869 permits an empty salt and treats it equivalently to no salt.
+    assert!(derive_purpose_subkey(ikm, Some(&[]), HkdfKeyPurpose::ProjectKey).is_ok());
+    Ok(())
 }
 
 /// Comprehensive boundary, output-length, and secret-safe error-path regression tests
