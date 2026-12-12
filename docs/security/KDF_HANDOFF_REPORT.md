@@ -63,3 +63,14 @@ Follow-up Issues #31–#34 are currently closed with reason `not_planned`. They 
 - No AEAD, key wrapping, nonce lifecycle, storage, credential lifecycle, recovery, or service implementation is claimed.
 
 S-07 (#37) and S-08 (#40) are closed as completed. Issue #38 remains open pending PR #51 merge. No merge or Foundation-exit approval is claimed.
+
+
+## PR #58 Integration Handoff Addendum (2026-12-12)
+
+The selected Crypto and Security Validation integration is tracked in [PR #58](https://github.com/RhinoGuard/ARK/pull/58), exact code head `02de1fa12fac039a54535d24b9f66b70f2c8cc2b`. This addendum records its evidence separately from the earlier PR #51 handoff above.
+
+- **CI:** All 10 reported checks succeeded on `02de1fa1`; the Security Validation review records the individual cross-platform Rust, calibration, dependency-audit, fuzz-smoke, MSRV, and commit-message checks.
+- **Sustained fuzzing:** Issue [#60](https://github.com/RhinoGuard/ARK/issues/60) is closed. Both Argon2id and HKDF targets ran for 1,806 seconds on the exact integration head with zero crashes; logs, toolchain, and artifact hashes are in [the evidence comment](https://github.com/RhinoGuard/ARK/issues/60#issuecomment-7493064250).
+- **Cross-platform calibration:** [Workflow run #48882463259](https://github.com/RhinoGuard/ARK/actions/runs/48882463259) completed successfully on Ubuntu, Windows, and macOS. Exact-head results, 3 warm-ups, 15 samples per profile, runner details, raw output, and checksums are recorded in [Issue #61's evidence comment](https://github.com/RhinoGuard/ARK/issues/61#issuecomment-7636021903).
+- **Measurement boundary:** The reported memory is configured Argon2 cost, not process peak RSS. Measurements are single-process and do not establish concurrent-load or constrained-device behavior.
+- **Review and remaining state:** Security Validation and Crypto-owner approvals are recorded on PR #58. Issue #61 also tracks this handoff linkage. PR #58 remains Draft pending the final exact-head re-review after this documentation-only update and the separate governance gate; no merge or Foundation-exit approval is implied.
