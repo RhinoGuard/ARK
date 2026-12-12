@@ -1,8 +1,9 @@
 # ARK repository ownership
 #
 # All listed accounts were verified to have repository write access on 2026-12-07.
-# Keep this file limited to existing paths. Add ownership for a future crate
-# in the same change that introduces its real directory and approved owner.
+# Keep ownership paths tied to approved subsystem accountability. A path may be
+# declared in the governance PR immediately before its dependent integration PR
+# introduces the directory, provided its accountable owner is already confirmed.
 #
 # CODEOWNERS routes review requests. Mandatory enforcement is controlled
 # separately by the repository's active main-branch ruleset.
@@ -31,10 +32,11 @@
 /docs/security/ @alieliteworks-debug @ElmanCod110
 /docs/testing/ @alieliteworks-debug @ElmanCod110
 /docs/architecture/SECURITY_INVARIANTS.md @alieliteworks-debug @ElmanCod110
-# Crypto implementation and its KDF contracts: Saleh owns the subsystem;
-# Ali provides independent Security Validation coverage. Elman is not a code owner here.
-/crates/ark-crypto/ @ZeroTrace79 @alieliteworks-debug
-/docs/security/ARGON2ID_SECURITY_CONTRACT.md @ZeroTrace79 @alieliteworks-debug
-/docs/security/HKDF_DOMAIN_SEPARATION_CONTRACT.md @ZeroTrace79 @alieliteworks-debug
-/docs/security/KDF_CONTRACT_GATE_DISPOSITION.md @ZeroTrace79 @alieliteworks-debug
-/docs/security/KDF_HANDOFF_REPORT.md @ZeroTrace79 @alieliteworks-debug
+# Crypto implementation and KDF contract ownership belongs to Saleh.
+# Ali remains the independent Security Validation reviewer; Elman is not a
+# CODEOWNER for these paths. Independent review is requested separately.
+/crates/ark-crypto/ @ZeroTrace79
+/docs/security/ARGON2ID_SECURITY_CONTRACT.md @ZeroTrace79
+/docs/security/HKDF_DOMAIN_SEPARATION_CONTRACT.md @ZeroTrace79
+/docs/security/KDF_CONTRACT_GATE_DISPOSITION.md @ZeroTrace79
+/docs/security/KDF_HANDOFF_REPORT.md @ZeroTrace79
