@@ -1,3 +1,4 @@
+
 # ARK repository ownership
 #
 # All listed accounts were verified to have repository write access on 2026-12-07.
@@ -32,11 +33,12 @@
 /docs/security/ @alieliteworks-debug @ElmanCod110
 /docs/testing/ @alieliteworks-debug @ElmanCod110
 /docs/architecture/SECURITY_INVARIANTS.md @alieliteworks-debug @ElmanCod110
-# Crypto implementation and KDF contract ownership belongs to Saleh.
-# Ali remains the independent Security Validation reviewer; Elman is not a
-# CODEOWNER for these paths. Independent review is requested separately.
-/crates/ark-crypto/ @ZeroTrace79
-/docs/security/ARGON2ID_SECURITY_CONTRACT.md @ZeroTrace79
-/docs/security/HKDF_DOMAIN_SEPARATION_CONTRACT.md @ZeroTrace79
-/docs/security/KDF_CONTRACT_GATE_DISPOSITION.md @ZeroTrace79
-/docs/security/KDF_HANDOFF_REPORT.md @ZeroTrace79
+
+# Crypto implementation and KDF contract ownership.
+# Saleh is the primary Crypto owner; Elman is the independent fallback owner.
+# Ali retains independent Security Validation responsibility.
+/crates/ark-crypto/ @ZeroTrace79 @ElmanCod110
+/docs/security/ARGON2ID_SECURITY_CONTRACT.md @ZeroTrace79 @ElmanCod110
+/docs/security/HKDF_DOMAIN_SEPARATION_CONTRACT.md @ZeroTrace79 @ElmanCod110
+/docs/security/KDF_CONTRACT_GATE_DISPOSITION.md @ZeroTrace79 @ElmanCod110
+/docs/security/KDF_HANDOFF_REPORT.md @ZeroTrace79 @ElmanCod110
