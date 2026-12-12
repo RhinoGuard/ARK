@@ -1,7 +1,7 @@
 # Crypto and Security Validation Integration Audit
 
-**Status:** Integration candidate; not approved for merge  
-**Integration branch:** `integration/crypto-security-validation`  
+**Status:** Integration candidate; reviews recorded on code head; latest documentation revision awaits exact-head revalidation  
+**Integration branch:** `integration/crypto-security-validation-v2`  
 **Starting point:** PR #51 head `927e4f2cb2f8885faccb847c82eac16135f43bd4`  
 **Selected Crypto chain:** #28 → #35 → #51  
 **Security Validation chain:** #28 → #26 → #27 → #39
@@ -46,7 +46,7 @@ Instead, the RFC 9106 structural-bound regression was ported into the #51 KAT su
 - Fuzz targets invoking the actual public `ark-crypto` APIs rather than a local reimplementation.
 - Bounded CI smoke execution for both Argon2id and HKDF.
 
-The sustained fuzz campaign previously recorded by Security Validation ran on commit `1b935a7226ec96d2a6e28f834d8e5d01af0edc94`, not on this integration head. Its 30-minute-per-target result is retained as historical evidence only. It is not represented as a sustained run against the integrated #51 code. The PR smoke workflow must pass on this branch; a fresh sustained campaign should be run after the workflow is available from the default branch.
+The sustained fuzz campaign for the integrated code completed on exact code head `02de1fa12fac039a54535d24b9f66b70f2c8cc2b`: each target ran 1,806 seconds with zero crashes. Raw evidence and checksums are linked from Issue [#60](https://github.com/RhinoGuard/ARK/issues/60#issuecomment-7493064250). This supersedes the older historical-run note above.
 
 ## 4. Security limitations that remain explicit
 
@@ -77,3 +77,16 @@ The previous sustained fuzz run #45792917582 is evidence for its recorded commit
 This branch is an integration candidate for review. It does not authorize merging PR #28, #35, #51, #26, #27, or #39, and it does not claim that either chain has been merged into `main`.
 
 Do not merge the original stacked PRs independently after this integration without reconciling the selected ancestry and the final integration result. No branch history is rewritten by this audit.
+
+
+## 7. Exact-Head Evidence and Review Update (2026-12-12)
+
+### Verified on code head `02de1fa12fac039a54535d24b9f66b70f2c8cc2b`
+
+- **CI:** 10/10 check-runs succeeded; see the exact-head review record on [PR #58](https://github.com/RhinoGuard/ARK/pull/58).
+- **Sustained fuzz:** Argon2id and HKDF each completed 1,806 seconds with zero crashes. Evidence, toolchain, logs, and checksums: [Issue #60](https://github.com/RhinoGuard/ARK/issues/60#issuecomment-7493064250).
+- **Calibration:** Workflow [#48882463259](https://github.com/RhinoGuard/ARK/actions/runs/48882463259) succeeded on Ubuntu, Windows, and macOS. Measurements, raw outputs, runner metadata, and checksums: [Issue #61](https://github.com/RhinoGuard/ARK/issues/61#issuecomment-7636021903).
+- **Crypto/KDF review:** Owner approval was recorded on this code head. Independent Security Validation approval is also recorded on this code head.
+- **Evidence limits:** Configured memory cost is not process peak RSS; no concurrent-pressure or constrained-device measurements are claimed.
+
+The current branch tip has documentation-only handoff updates after the code head above. Re-run the exact-head CI and calibration on that tip and refresh both reviews before changing PR #58 from Draft. Issue #61 remains open until the refreshed evidence and review links are verified. PR #58 stays Draft; this audit does not authorize merge. The separate Ruleset enforcement work remains tracked by [Issue #62](https://github.com/RhinoGuard/ARK/issues/62).
