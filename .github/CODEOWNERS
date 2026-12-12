@@ -31,3 +31,10 @@
 /docs/security/ @alieliteworks-debug @ElmanCod110
 /docs/testing/ @alieliteworks-debug @ElmanCod110
 /docs/architecture/SECURITY_INVARIANTS.md @alieliteworks-debug @ElmanCod110
+# Crypto implementation and its KDF contracts: Saleh owns the subsystem;
+# Ali provides independent Security Validation coverage. Elman is not a code owner here.
+/crates/ark-crypto/ @ZeroTrace79 @alieliteworks-debug
+/docs/security/ARGON2ID_SECURITY_CONTRACT.md @ZeroTrace79 @alieliteworks-debug
+/docs/security/HKDF_DOMAIN_SEPARATION_CONTRACT.md @ZeroTrace79 @alieliteworks-debug
+/docs/security/KDF_CONTRACT_GATE_DISPOSITION.md @ZeroTrace79 @alieliteworks-debug
+/docs/security/KDF_HANDOFF_REPORT.md @ZeroTrace79 @alieliteworks-debug
