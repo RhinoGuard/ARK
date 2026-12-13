@@ -27,7 +27,9 @@ This documentation is the shared engineering baseline for human contributors and
 - security/KDF_CONTRACT_GATE_DISPOSITION.md — CCB-01..07 disposition, deferred owners, and PR #3/#28 reconciliation.
 - security/KDF_HANDOFF_REPORT.md — delivery summary, validation limitations, follow-ups, and human-review gates.
 - reviews/CRYPTO_SECURITY_INTEGRATION_AUDIT.md — selected Crypto/Security Validation ancestry, porting decisions, integration evidence, and remaining merge gates.
-- storage/STORAGE_AND_RECOVERY.md — encrypted storage, working sets, journal, transactions, and crash consistency.
+- storage/STORAGE_AND_RECOVERY.md — encrypted storage requirements, working sets, journal, transactions, and crash consistency.
+- storage/STORAGE_ARCHITECTURE.md — proposed Storage implementation architecture, format/transaction contracts, ownership, security boundaries, and open decisions.
+- storage/STORAGE_SPRINT_01.md — seven-day Storage Foundation task plan, dependency graph, ownership, and acceptance gates.
 - runtime/RUNTIME_MODES.md — Development Mode and Execution Mode.
 - packages/PORTABLE_PACKAGE_FORMAT.md — portable encrypted export/import.
 - recovery/RECOVERY.md — Recovery Key, Recovery File, and Trusted Device.

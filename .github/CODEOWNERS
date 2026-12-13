@@ -24,6 +24,12 @@
 /docs/development/ @ElmanCod110 @alieliteworks-debug
 /docs/decisions/ADR-0005-core-foundation.md @ElmanCod110 @alieliteworks-debug
 
+# Storage architecture, implementation, transactions, and recovery.
+# All three owners must collaborate; required two-reviewer policy is tracked
+# separately in docs/development/REVIEW_GOVERNANCE.md.
+/docs/storage/ @ElmanCod110 @ZeroTrace79 @alieliteworks-debug
+/crates/ark-storage/ @ElmanCod110 @ZeroTrace79 @alieliteworks-debug
+
 # Cryptography and key hierarchy: subsystem owner plus independent security reviewer.
 /docs/cryptography/ @ZeroTrace79 @alieliteworks-debug
 /docs/decisions/ADR-0003-crypto-and-key-hierarchy.md @ZeroTrace79 @alieliteworks-debug
