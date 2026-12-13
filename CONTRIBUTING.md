@@ -22,6 +22,8 @@ ARK is an early-stage security-sensitive project. Architecture and specification
 - Do not merge a PR with unresolved critical/high security findings, failing required checks, or unreviewed changes to cryptographic, authorization, recovery, or storage-format code.
 - At least one independent review is required for ordinary changes. Cryptography, key management, broker, policy, identity, recovery, and storage-format changes require review by at least two qualified team members whenever team availability permits; the author cannot count as their own reviewer.
 
+See [Review Governance and Code Ownership](docs/development/REVIEW_GOVERNANCE.md) for the active path ownership map, detailed review scope, main-branch Ruleset baseline, and current enforcement limitations. CODEOWNERS routes review requests; the Ruleset controls which reviews and checks block merging.
+
 ## Commit history
 
 Follow docs/development/COMMIT_CONVENTIONS.md. Commit headers must use Conventional Commits, and pull-request CI checks the header format.
