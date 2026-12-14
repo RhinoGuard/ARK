@@ -1,6 +1,6 @@
 # ARK Crate Boundaries and Dependency Architecture
 
-**Status:** Proposed implementation map. The only materialized crate in this milestone is ark-core. All other crates below are planned boundaries, not empty placeholders or approved public APIs.
+**Status:** Proposed implementation map with two materialized workspace crates: `ark-core` and `ark-crypto`. All other crates below remain planned boundaries, not empty placeholders or approved public APIs.
 
 ## 1. Purpose
 
@@ -165,17 +165,31 @@ The initial workspace has no external Rust dependencies. Do not add a serializat
 
 ## 8. Current implementation status
 
-Implemented in this foundation branch:
+Materialized in the current `main` workspace:
 - Cargo workspace metadata and stable toolchain configuration.
-- ark-core typed identifiers, runtime mode vocabulary, version-domain types, and sanitized errors.
-- Base CI for formatting, build, Clippy, and tests on Windows, Linux, and macOS.
-- Pull-request commit-header validation.
+- `ark-core` typed identifiers, runtime-mode vocabulary, version-domain types, and sanitized errors.
+- `ark-crypto` KDF foundation: Argon2id and purpose-bound HKDF-SHA-256 APIs, validation boundaries, test-only RFC KAT helpers, integration/negative tests, fuzz targets, and documented calibration/fuzz evidence.
+- CI for formatting, build, Clippy, tests on Windows/Linux/macOS, MSRV 1.85, and locked dependency audit.
+- Pull-request commit-header validation (the post-merge push run skips this event-specific check).
 
-Not implemented by this branch:
-- cryptographic operations or key management;
+Still not implemented by the current workspace:
+- AEAD, key wrapping, nonce lifecycle, full key hierarchy, or credential/key lifecycle;
 - storage format, WAL, transaction engine, or recovery;
 - identity verification, session service, policy engine, or broker;
 - runtime process control, filesystem mediation, or platform backends;
 - package/recovery engines, CLI, desktop UI, or installers.
 
 A passing foundation CI run is not a security audit and does not establish any of the unimplemented properties above.
+
+
+## 9. Workspace materialization update — 2026-12-13
+
+The earlier statement that only `ark-core` is materialized was accurate for the initial Foundation milestone but is no longer current. PR #58 added `crates/ark-crypto` to the root Cargo workspace and merged the KDF implementation and its validation assets into `main`.
+
+Current materialized ARK crates:
+- `ark-core`
+- `ark-crypto`
+
+The remaining crates in the proposed responsibility table and dependency graph are still architectural plans. In particular, `ark-storage`, identity/session/policy/broker, runtime, filesystem/platform adapters, package, and recovery are not implemented merely because their boundaries appear in this document.
+
+PR #58 merge commit: `e03367a9e0cbda94c76fa41dd88823d3a0f815a0`. Post-merge CI run #49130633503 passed the Ubuntu, Windows, macOS, MSRV 1.85, and dependency-audit jobs.

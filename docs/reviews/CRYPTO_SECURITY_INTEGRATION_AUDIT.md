@@ -1,6 +1,6 @@
 # Crypto and Security Validation Integration Audit
 
-**Status:** Integration candidate; reviews recorded on code head; latest documentation revision awaits exact-head revalidation  
+**Status:** Merged into `main` via PR #58 on 2026-12-13; post-merge CI passed. Historical candidate/review notes below are retained as dated evidence.  
 **Integration branch:** `integration/crypto-security-validation-v2`  
 **Starting point:** PR #51 head `927e4f2cb2f8885faccb847c82eac16135f43bd4`  
 **Selected Crypto chain:** #28 → #35 → #51  
@@ -90,3 +90,17 @@ Do not merge the original stacked PRs independently after this integration witho
 - **Evidence limits:** Configured memory cost is not process peak RSS; no concurrent-pressure or constrained-device measurements are claimed.
 
 The current branch tip has documentation-only handoff updates after the code head above. Re-run the exact-head CI and calibration on that tip and refresh both reviews before changing PR #58 from Draft. Issue #61 remains open until the refreshed evidence and review links are verified. PR #58 stays Draft; this audit does not authorize merge. The separate Ruleset enforcement work remains tracked by [Issue #62](https://github.com/RhinoGuard/ARK/issues/62).
+
+
+## 8. Final merge and post-merge disposition (2026-12-13)
+
+**Authoritative state:** PR [#58](https://github.com/RhinoGuard/ARK/pull/58) was merged into `main` using squash. Merge commit: `e03367a9e0cbda94c76fa41dd88823d3a0f815a0`. The current `main` branch points to this commit.
+
+- The consolidated integration includes the selected Crypto implementation, contract/calibration work, Security Validation tests, fuzz harnesses, workflows, and supporting evidence.
+- The legacy stacked PRs #28, #35, #26, #27, and #39 are closed without individual merges. Their changed-file scopes are represented in the consolidated PR #58; they must not be independently merged.
+- The historical checklist and merge-policy text in Sections 5–7 describe the pre-merge candidate state. They are not current instructions or current PR status.
+- Post-merge workflow [#49130633503](https://github.com/RhinoGuard/ARK/actions/runs/49130633503) completed successfully on the exact merge commit. Ubuntu, Windows, macOS, MSRV 1.85, and locked dependency audit succeeded. Commit-message validation was skipped on the push event; it did not fail.
+- The sustained fuzz and cross-platform calibration artifacts remain evidence for their recorded pre-merge code head, not a fresh execution on the merge commit. The two commits after the recorded code head changed only the integration audit and KDF handoff documentation; no KDF source, manifest, lockfile, or fuzz target changed.
+- The merge and green CI do not establish implementation of storage, AEAD, nonce lifecycle, credential lifecycle, recovery, authorization, or platform filesystem mediation. Those remain future subsystem work.
+
+**Post-merge disposition:** Crypto/KDF + Security Validation integration is merged and its main-branch CI gate is green. Foundation exit and product/security readiness are not thereby approved.
