@@ -74,3 +74,17 @@ The selected Crypto and Security Validation integration is tracked in [PR #58](h
 - **Cross-platform calibration:** [Workflow run #48882463259](https://github.com/RhinoGuard/ARK/actions/runs/48882463259) completed successfully on Ubuntu, Windows, and macOS. Exact-head results, 3 warm-ups, 15 samples per profile, runner details, raw output, and checksums are recorded in [Issue #61's evidence comment](https://github.com/RhinoGuard/ARK/issues/61#issuecomment-7636021903).
 - **Measurement boundary:** The reported memory is configured Argon2 cost, not process peak RSS. Measurements are single-process and do not establish concurrent-load or constrained-device behavior.
 - **Review and remaining state:** Security Validation and Crypto-owner approvals are recorded on PR #58. Issue #61 also tracks this handoff linkage. PR #58 remains Draft pending the final exact-head re-review after this documentation-only update and the separate governance gate; no merge or Foundation-exit approval is implied.
+
+
+## Final repository state — 2026-12-13
+
+This section supersedes earlier PR-state statements in the historical handoff above.
+
+- Consolidated Crypto and Security Validation integration was merged through [PR #58](https://github.com/RhinoGuard/ARK/pull/58) into `main` at `e03367a9e0cbda94c76fa41dd88823d3a0f815a0`.
+- PRs #28, #35, #26, #27, and #39 are closed without individual merges. Their file-level changes were consolidated in PR #58; do not merge the legacy branches independently.
+- Post-merge [ARK CI run #49130633503](https://github.com/RhinoGuard/ARK/actions/runs/49130633503) succeeded for Ubuntu, Windows, macOS, MSRV 1.85, and locked dependency audit. Commit-message validation was skipped for the push event.
+- Sustained fuzz and cross-platform calibration evidence remains tied to its recorded code head. The later commits before merge changed only `docs/reviews/CRYPTO_SECURITY_INTEGRATION_AUDIT.md` and this handoff report; KDF implementation, Cargo manifests/lockfile, and fuzz targets were unchanged.
+- Configured Argon2 memory cost is not process peak RSS. Concurrent-load and constrained-device memory-pressure evidence remain unclaimed.
+- This handoff closes the KDF integration handover only. It does not claim that storage, key wrapping, AEAD, nonce lifecycle, credential persistence, recovery, authorization, or runtime services are implemented.
+
+**Current disposition:** KDF integration merged; main CI green; remaining limitations are explicitly retained for their owning future workstreams.
