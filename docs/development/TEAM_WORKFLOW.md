@@ -12,13 +12,24 @@ The current primary ownership map is:
 
 These are primary accountability areas, not silos. Security validation must participate from design and implementation planning through testing and review—not only at final audit. A subsystem owner is accountable for its technical direction but does not approve their own changes.
 
+## Storage Foundation Sprint 01 ownership overlay
+
+For the Storage Foundation workstream, the team is using the following implementation ownership split without changing the project-wide role boundaries:
+
+- **Elman:** Storage architecture and integration; `ark-storage` crate/workspace integration; format and versioning; bounded metadata and manifest; namespace and public Store API; Storage error mapping; durable I/O contract; final integration.
+- **Saleh:** Storage-facing Crypto contract; AEAD dependency and API; key-purpose separation; nonce lifecycle; authenticated chunk-record framing; chunk encryption/decryption and random-access engine; performance baseline.
+- **Ali:** Journal and transaction state machine; WAL commit path; crash recovery and replay; corruption classification; writer/read concurrency; fault-injection framework; Storage parser and recovery robustness.
+- **All three:** Architecture review, end-to-end integration, exact-head validation, residual-risk disposition, and final readiness review.
+
+Ali's Storage role includes production reliability and recovery implementation; it is not limited to validation. Saleh remains accountable for cryptographic decisions and does not own general Storage architecture. Elman coordinates architecture and integration but does not unilaterally decide Crypto or independent security findings.
+
 The active path-to-owner mapping is maintained in [`.github/CODEOWNERS`](../../.github/CODEOWNERS). The detailed review policy, security-sensitive pair-review rule, current CI checks, and Ruleset limitations are defined in [Review Governance and Code Ownership](REVIEW_GOVERNANCE.md).
 
 ## Review rules
 
 - No author self-approval.
 - Ordinary changes require at least one independent human approval.
-- Cryptography, key lifecycle, storage/WAL, recovery, identity/policy, IPC, filesystem mediation, and release-trust changes require at least two qualified, non-author reviewers whenever team availability permits.
+- Cryptography, key lifecycle, storage formats, WAL, transactions, recovery, identity/policy, IPC, filesystem mediation, and release-trust changes require at least two qualified, non-author reviewers whenever team availability permits.
 - For security-sensitive changes, review the complete trust boundary, not only the changed function.
 - Keep PRs small and focused.
 - Record accepted design decisions in ADRs.
