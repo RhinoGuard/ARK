@@ -19,6 +19,7 @@ Material architecture and security decisions are recorded here. ADRs preserve co
 - ADR-0004-portable-encrypted-packages.md — portable package behavior.
 - ADR-0005-core-foundation.md — accepted Cargo workspace and Core foundation.
 - ADR-0006-versioned-storage-envelope.md — **proposed** Storage envelope, generation semantics, physical-layout options, and publication contract; requires Storage/Crypto/Security owner approval.
+- ADR-0007-platform-durable-io.md — **proposed** platform durable-I/O contract, capability matrix, synchronization barriers, namespace publication, and crash-evidence requirements; requires Storage/Crypto/Security owner approval.
 
 ## Registry hygiene issue
 
