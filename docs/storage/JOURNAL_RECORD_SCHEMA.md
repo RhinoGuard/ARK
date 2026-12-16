@@ -43,7 +43,7 @@ All persisted journal records are bound to the following logical identifiers (al
 | `file_id` | Stable opaque logical file identity | Distinct from mutable path/name | Required (`ST-04`) |
 | `file_generation` | Logical revision of a file object | Increments on logical file mutation; distinct from record generation | Required (`ADR-0006`) |
 | `record_generation` | Immutable physical generation of a chunk/metadata record | Never mutated in place; bound explicitly in chunk references | Required (`ADR-0006`) |
-| `key_epoch` | Key-rotation / epoch identifier from Crypto lifecycle | Provided by `#78`; prevents cross-epoch confusion | **OPEN** (owned by `#78`) |
+| `key_epoch` | Key-rotation / epoch identifier from Crypto lifecycle | Provided by `#78`; prevents cross-epoch confusion (reconciliation of AAD vs per-epoch key derivation across `#76`, `#78`, `#100`, `#101` is **OPEN**) | **OPEN** (owned by `#76` / `#78`) |
 
 ---
 
@@ -127,8 +127,9 @@ Records the commit decision for `tx_id`.
 | `committed_manifest_generation` | Generation produced by this commit | Must equal `TxBegin.target_manifest_generation` |
 
 **Durable Commit Rule (Non-Negotiable):**
-- `TxCommit` **must not** be appended until all chunk/metadata records referenced by `tx_id`'s `TxOp` entries have crossed the platform `DataFlushBarrier` (`ST-23`).
-- A transaction **is not considered committed** until `TxCommit` itself has been flushed across `JournalFlushBarrier` (`ST-23`).
+- `TxCommit` **must not** be appended until all chunk/metadata records referenced by `tx_id`'s `TxOp` entries have crossed the platform `DataFlushBarrier` (`ST-23` / `ADR-0007`).
+- A transaction **is not considered committed** until `TxCommit` itself has been flushed across `JournalFlushBarrier` (`ST-23` / `ADR-0007`).
+- If `TxCommit` has been appended and `JournalFlushBarrier` fails or crashes, the outcome is **indeterminate** (`CommitOutcomeUnknown` in `TRANSACTION_STATE_MACHINE.md`), not proof of abort; caller success is prohibited and only recovery (`ST-15`/`ST-16`) resolves whether the transaction is committed or uncommitted.
 
 ### 4.4 `TxAbort`
 
@@ -141,7 +142,7 @@ Explicitly terminates an uncommitted transaction (for example, on caller cancell
 | `tx_id` | Aborted transaction identifier | Must match active open `tx_id` |
 | `abort_code` | Typed, secret-safe reason category | Must not contain plaintext, keys, or paths |
 
-> Note: If a process crashes before writing `TxAbort` or before `TxCommit` becomes durable, recovery treats the open transaction as implicitly aborted.
+> Note: If a process crashes before `TxCommit` is appended (or before writing `TxAbort`), recovery treats the open transaction as uncommitted/implicitly aborted. If a crash or `JournalFlushBarrier` failure occurs *after* `TxCommit` is appended, the transaction enters `CommitOutcomeUnknown` and recovery resolves the outcome by inspecting authenticated journal state.
 
 ### 4.5 `CheckpointMarker`
 
@@ -164,14 +165,8 @@ Records that a committed generation has been materialized into a validated, flus
 The journal schema requires the following properties from `ST-06` (`#76`) and `ST-08` (`#78`), without prescribing their internal implementation:
 
 1. **Separated Key Purpose:** Journal records must use a dedicated `journal` key-context/purpose label, never shared with chunk `data` or `metadata` records.
-2. **Authenticated Context (AAD Minimum Semantic Set):** AEAD authentication for every journal record must bind at least:
-   - `workspace_id`
-   - `format_version`
-   - `key_epoch`
-   - `journal_seq`
-   - `tx_id`
-   - `record_kind`
-   *(Exact AAD byte layout and serialization are owned by `#76` and remain **OPEN**.)*
+2. **Authenticated Context (`CanonicalStorageAad` Alignment with `#76` / PR `#124`):** AEAD authentication for every journal record must bind the canonical `JournalRecord` context defined in `#76` (`workspace_id`, `storage_format_version` / `format_version`, `record_purpose_tag = JournalRecord`, `tx_id`, `workspace_or_manifest_generation`, `chunk_or_record_index` mapped to `journal_seq`, and `critical_flags` / `record_kind`).
+   - **Open `key_epoch` Reconciliation (`#76`, `#78`, `#100`, `#101`):** Journal records require cryptographic binding to `key_epoch` to prevent cross-epoch confusion. Because PR `#124`'s current 11-field `CanonicalStorageAad` table does not include a distinct `key_epoch` field, `#76` and `#78` must explicitly resolve whether `key_epoch` is added as a distinct authenticated AAD field in `CanonicalStorageAad` or bound via per-epoch `JournalKey` derivation; a nonce field must **never** be silently assumed to substitute for an AAD field. Exact AAD field layout and serialization remain **OPEN** pending `#76`.
 3. **Crash-Safe Nonce Reservation:** If an append fails or crashes mid-write (leaving a partial terminal tail), the reserved nonce **must never** be reused on retry or restart (`#78`).
 
 ### 5.2 Manifest / Generation / Durable I/O Requirements (Review by Elman / `@ElmanCod110`)
