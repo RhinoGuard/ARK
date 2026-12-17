@@ -43,7 +43,7 @@ All persisted journal records are bound to the following logical identifiers (al
 | `file_id` | Stable opaque logical file identity | Distinct from mutable path/name | Required (`ST-04`) |
 | `file_generation` | Logical revision of a file object | Increments on logical file mutation; distinct from record generation | Required (`ADR-0006`) |
 | `record_generation` | Immutable physical generation of a chunk/metadata record | Never mutated in place; bound explicitly in chunk references | Required (`ADR-0006`) |
-| `key_epoch` | Key-rotation / epoch identifier from Crypto lifecycle | Provided by `#78`; prevents cross-epoch confusion (reconciliation of AAD vs per-epoch key derivation across `#76`, `#78`, `#100`, `#101` is **OPEN**) | **OPEN** (owned by `#76` / `#78`) |
+| `key_epoch` | Key-rotation / epoch identifier from Crypto lifecycle | Authenticated explicitly as Field 9 (`u64 BE`) in `CanonicalStorageAad` (`#76` / PR `#124`) and checked against the active key context; a nonce `epoch_id` never substitutes for `key_epoch` | Lifecycle **OPEN** (`#78`) |
 
 ---
 
@@ -164,9 +164,14 @@ Records that a committed generation has been materialized into a validated, flus
 
 The journal schema requires the following properties from `ST-06` (`#76`) and `ST-08` (`#78`), without prescribing their internal implementation:
 
-1. **Separated Key Purpose:** Journal records must use a dedicated `journal` key-context/purpose label, never shared with chunk `data` or `metadata` records.
-2. **Authenticated Context (`CanonicalStorageAad` Alignment with `#76` / PR `#124`):** AEAD authentication for every journal record must bind the canonical `JournalRecord` context defined in `#76` (`workspace_id`, `storage_format_version` / `format_version`, `record_purpose_tag = JournalRecord`, `tx_id`, `workspace_or_manifest_generation`, `chunk_or_record_index` mapped to `journal_seq`, and `critical_flags` / `record_kind`).
-   - **Open `key_epoch` Reconciliation (`#76`, `#78`, `#100`, `#101`):** Journal records require cryptographic binding to `key_epoch` to prevent cross-epoch confusion. Because PR `#124`'s current 11-field `CanonicalStorageAad` table does not include a distinct `key_epoch` field, `#76` and `#78` must explicitly resolve whether `key_epoch` is added as a distinct authenticated AAD field in `CanonicalStorageAad` or bound via per-epoch `JournalKey` derivation; a nonce field must **never** be silently assumed to substitute for an AAD field. Exact AAD field layout and serialization remain **OPEN** pending `#76`.
+1. **Separated Key Purpose:** Journal records must use the dedicated `HkdfKeyPurpose::JournalKey` (`"ARK/v1/journal-key"`) context defined in `#76` (PR `#124`), never shared with chunk `data` or `metadata` records.
+2. **Authenticated Context (`CanonicalStorageAad` Alignment with `#76` / PR `#124`):** AEAD authentication for every journal record must bind the 11-field `CanonicalStorageAad` layout defined in `#76` (`201ff3e3`):
+   - Common header fields: `aad_schema_version`, `storage_format_version`, `metadata_schema_version`, `crypto_suite_id`, `workspace_id`, `record_purpose_tag = JournalRecord (3)`, `record_id`, `record_generation`, **`key_epoch` (Field 9, `u64 BE`, checked against the selected key context — a nonce `epoch_id` never supplies `key_epoch`)**, and `critical_flags`.
+   - `JournalRecord` typed suffix (Field 11): `TransactionId`, `WorkspaceGeneration`, `ManifestGeneration`, `JournalSequence`.
+   - **Per-entry generation mapping (`#100`/`#101` ↔ `#76` reconciliation):**
+     - `TxBegin`, `TxOp`, `TxAbort`: `WorkspaceGeneration` = `parent_manifest_generation` (base committed generation), `ManifestGeneration` = `target_manifest_generation` (`parent + 1`).
+     - `TxCommit`: `WorkspaceGeneration` = `parent_manifest_generation`, `ManifestGeneration` = `committed_manifest_generation` (`target_manifest_generation`).
+     - `CheckpointMarker`: `WorkspaceGeneration` = `checkpoint_generation`, `ManifestGeneration` = `checkpoint_generation` (and `TransactionId` = sentinel/checkpoint correlation ID as agreed with `#76`/`#73` before codec freeze).
 3. **Crash-Safe Nonce Reservation:** If an append fails or crashes mid-write (leaving a partial terminal tail), the reserved nonce **must never** be reused on retry or restart (`#78`).
 
 ### 5.2 Manifest / Generation / Durable I/O Requirements (Review by Elman / `@ElmanCod110`)

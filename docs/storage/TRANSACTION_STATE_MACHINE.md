@@ -133,6 +133,6 @@ Any violation below **must** be rejected immediately and, when observed in persi
 
 ## 7. Open Dependencies (Kept Explicitly Open)
 
-- **Crypto Purpose, AAD, and Nonce Lifecycle (`ST-06` / `#76`, `ST-08` / `#78` — `@ZeroTrace79`):** Nonce reservation must not roll back on transition to `Aborted`, `CommitOutcomeUnknown`, or crash recovery; exact reservation/epoch mechanics and the cross-contract reconciliation of `key_epoch` in `CanonicalStorageAad` across `#76` (PR `#124`), `#100`, and `#101` remain **OPEN**.
+- **Crypto Purpose, AAD, and Nonce Lifecycle (`ST-06` / `#76`, `ST-08` / `#78` — `@ZeroTrace79`):** Nonce reservation must not roll back on transition to `Aborted`, `CommitOutcomeUnknown`, or crash recovery. `key_epoch` is reconciled as an explicit authenticated field (Field 9) of `CanonicalStorageAad` in PR `#124` (`201ff3e3`); exact reservation/epoch lifecycle mechanics remain **OPEN** under `#78`.
 - **Durable I/O Barriers (`ST-23` / `#93` / `ADR-0007` — `@ElmanCod110`):** Exact OS flush calls and filesystem guarantees for `DataFlushBarrier`, `JournalFlushBarrier`, and `PublicationFlushBarrier` remain **OPEN**.
 - **Single-Writer Lock / Lease Token (`ST-17` / `#87`):** Exact platform lock/lease evidence is scoped under `ST-17` after `ST-05` and `ST-13` are reviewed.
