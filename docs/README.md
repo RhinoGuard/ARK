@@ -31,6 +31,8 @@ This documentation is the shared engineering baseline for human contributors and
 - storage/STORAGE_AND_RECOVERY.md — encrypted storage requirements, working sets, journal, transactions, and crash consistency.
 - storage/STORAGE_ARCHITECTURE.md — proposed Storage implementation architecture, format/transaction contracts, ownership, security boundaries, and open decisions.
 - storage/STORAGE_SPRINT_01.md — seven-day Storage Foundation task plan, dependency graph, ownership, and acceptance gates.
+- storage/JOURNAL_RECORD_SCHEMA.md — proposed authenticated journal record schema (`ST-13.1` / `#100`).
+- storage/TRANSACTION_STATE_MACHINE.md — proposed transaction lifecycle, legal/illegal transitions, and crash boundaries (`ST-13.2` / `#101`).
 - runtime/RUNTIME_MODES.md — Development Mode and Execution Mode.
 - packages/PORTABLE_PACKAGE_FORMAT.md — portable encrypted export/import.
 - recovery/RECOVERY.md — Recovery Key, Recovery File, and Trusted Device.
