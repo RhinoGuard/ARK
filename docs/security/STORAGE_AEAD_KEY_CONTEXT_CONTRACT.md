@@ -20,7 +20,7 @@ To satisfy ARK's accepted primitive family (`XChaCha20-Poly1305`) without home-g
 
 | Crate | Exact Version Pin | Enabled Features | `default-features` | License |
 | :--- | :--- | :--- | :---: | :--- |
-| **`chacha20poly1305`** | `=0.10.1` (workspace MSRV 1.85 compatible) | `["alloc", "zeroize"]` | `false` | Apache-2.0 / MIT |
+| **`chacha20poly1305`** | `=0.10.1` (workspace MSRV 1.85 compatible) | `["alloc"]` | `false` | Apache-2.0 / MIT |
 
 ### 1.2 Selection Rationale
 
@@ -28,7 +28,7 @@ To satisfy ARK's accepted primitive family (`XChaCha20-Poly1305`) without home-g
 2. **192-bit Extended Nonce (`XChaCha20Poly1305`):** XChaCha20-Poly1305 uses a 24-byte (192-bit) nonce, eliminating the small-nonce birthday bound of 96-bit ChaCha20-Poly1305 / AES-GCM and providing strong defense-in-depth alongside ARK's deterministic/reserved nonce policy (Section 6).
 3. **Strict Feature Minimization (`default-features = false`):**
    - `alloc`: Enables allocating `encrypt`/`decrypt` convenience paths if needed alongside buffer-oriented `encrypt_in_place_detached` / `decrypt_in_place_detached` while keeping the crate `no_std`-friendly in its core logic.
-   - `zeroize`: Enables `ZeroizeOnDrop` for internal cipher state and key schedules (`KeyInit` / `XChaCha20Poly1305`).
+   - The selected release has no public `zeroize` feature. Use the workspace `zeroize` dependency for ARK-owned secret buffers and verify the cipher drop behavior separately in ST-07.
    - **Explicitly Excluded Features:** `rand_core` / `getrandom` (nonce generation and allocation are governed by an explicit durable reservation contract, not hidden ad-hoc RNG calls inside `seal`), `stream` (ARK uses explicit chunked records with canonical AAD rather than an implicit streaming cipher wrapper), `heapless`, and `reduced-round`.
 4. **No `unsafe` Rust in `ark-crypto`:** `ark-crypto` continues to enforce `#![forbid(unsafe_code)]`, `unwrap_used = "deny"`, `expect_used = "deny"`, `panic = "deny"`, and `missing_docs = "deny"`.
 
@@ -50,21 +50,25 @@ pub struct AeadNonce([u8; 24]);
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct AeadTag([u8; 16]);
 
+/// Move-only capability minted by the trusted reservation allocator.
+/// Private fields; no public constructor, Clone, Copy, or deserialization.
+pub struct ReservedNonce { /* key scope, writer lease, counter, nonce */ }
+
 /// Opaque, non-Copy, non-Clone, non-Serializable AEAD key context bound to
 /// a single workspace and a single cryptographic purpose.
 /// Implements `ZeroizeOnDrop`; `Debug` is redacted.
-pub struct StorageAeadContext { /* private fields: cipher/key + purpose + workspace_id */ }
+pub struct StorageAeadContext { /* private fields: cipher/key + purpose + workspace_id + key_epoch + active writer scope */ }
 
 /// Narrow AEAD operations exposed to `ark-storage`.
 impl StorageAeadContext {
-    /// Authenticate `aad` and encrypt `plaintext` under `nonce`.
-    /// Returns `(ciphertext, tag)` or a sanitized `AeadError`.
+    /// Authenticate `aad` and encrypt `plaintext` using one reservation.
+    /// Returns `(stored_nonce, ciphertext, tag)` or a sanitized `AeadError`.
     pub fn seal(
         &self,
-        nonce: &AeadNonce,
+        reservation: ReservedNonce,
         aad: &CanonicalStorageAad,
         plaintext: &[u8],
-    ) -> Result<(Vec<u8>, AeadTag), AeadError>;
+    ) -> Result<(AeadNonce, Vec<u8>, AeadTag), AeadError>;
 
     /// Verify `tag` over `aad` and `ciphertext` under `nonce`, returning
     /// plaintext wrapped in `Zeroizing<Vec<u8>>` ONLY on full tag verification.
@@ -128,17 +132,23 @@ Every `seal()` and `open()` call requires a `CanonicalStorageAad` serialized det
 | 4 | `crypto_suite_id` | `u16` (BE) | Binds ciphertext to the exact suite (`XChaCha20-Poly1305` = fixed registry ID; prevents suite downgrade) |
 | 5 | `workspace_id` | `[u8; 16]` | Binds ciphertext to `ark_core::ids::WorkspaceId` (prevents cross-workspace transplant) |
 | 6 | `record_purpose_tag` | `u8` | Distinguishes `DataChunk (1)`, `ManifestMetadata (2)`, `JournalRecord (3)` |
-| 7 | `object_id` | `[u8; 16]` | `FileId` for Data Chunks; `TransactionId` for Journal Records; fixed zeroed sentinel for Workspace Manifest |
-| 8 | `workspace_or_manifest_generation` | `u64` (BE) | Binds Manifest/Journal records to the exact Workspace/Manifest generation (`0` for immutable Data Chunks reused across file generations) |
-| 9 | `record_generation` | `u64` (BE) | Immutable physical Record Generation (per ADR-0006 Section 4) |
-| 10 | `chunk_or_record_index` | `u64` (BE) | Chunk index within file (for Data Chunks) or WAL sequence number (for Journal Records); `0` for Manifest |
-| 11 | `critical_flags` | `u32` (BE) | Interpretation-critical header flags from ADR-0006 |
+| 7 | `record_id` | 16 bytes | Immutable physical record selected by the authenticated reference |
+| 8 | `record_generation` | u64 BE | Immutable physical generation |
+| 9 | `key_epoch` | u64 BE | Explicit key generation, checked against the selected key context for every purpose |
+| 10 | `critical_flags` | u32 BE | Reject unknown critical flags |
+| 11 | purpose-specific fields | ordered by the table below | Selected exclusively by the authenticated purpose tag |
 
-### 5.2 Relationship to Workspace, File, and Record Generations (ADR-0006 Alignment)
+### 5.2 Typed purpose-specific suffix
 
-- **Data Chunks:** Bound to `(workspace_id, file_id, record_generation, chunk_index)`. They are intentionally **not** bound to the mutable `file_generation` so unchanged immutable chunks can be safely referenced by a newer `file_generation` without re-encryption, while the authenticated Manifest explicitly binds each `(file_id, file_generation, chunk_index)` to the exact expected `record_generation`.
-- **Manifest / Metadata:** Bound to `(workspace_id, manifest_generation, record_generation)`.
-- **Journal / WAL Records:** Bound to `(workspace_id, transaction_id, workspace_generation, record_generation, wal_seq)`.
+| Variant | Required fields in encoding order |
+|---|---|
+| DataChunk | FileId (16 bytes), chunk index (u64 BE) |
+| ManifestMetadata | ManifestGeneration (u64 BE) |
+| JournalRecord | TransactionId (16 bytes), WorkspaceGeneration (u64 BE), ManifestGeneration (u64 BE), JournalSequence (u64 BE) |
+
+Use distinct typed constructors with private fields. A variant admits exactly its listed suffix. Reject missing, extra, duplicate, out-of-domain or trailing fields and mismatched purpose, key epoch or workspace before releasing plaintext. An index of zero represents the first chunk where valid. Never encode an absent field as zero. Validate identifiers, supported versions, generation relationships and bounds against the approved Storage schema. Numeric field widths here are proposed for owner review.
+
+For a chunk, build expected AAD from the authenticated pinned manifest reference, including record ID, immutable generation and chunk coordinate. The manifest binds the mutable FileGeneration to that reference; unchanged chunks can be reused across logical revisions. For a manifest, use the expected root descriptor. For journal entries, require agreement with #100/#101 on the meaning of the two generation fields for each entry kind before the codec is frozen. Verify transaction parent/target transitions against authenticated journal contents. A nonce epoch never supplies the key_epoch field.
 
 ---
 
@@ -149,14 +159,15 @@ Reusing a `(key, nonce)` pair under XChaCha20-Poly1305 catastrophically compromi
 ### 6.1 Nonce Construction & Reservation Protocol
 
 1. **Structured 192-bit Nonce Layout:**
-   - Bytes `0..8`: `epoch_id` (`u64` BE) — monotonically incremented on every workspace restore, clone re-key, or crash recovery boundary.
-   - Bytes `8..16`: `nonce_counter` (`u64` BE) — strictly monotonic per-epoch counter allocated from a durably reserved range.
-   - Bytes `16..24`: `csprng_salt` (`[u8; 8]`) — 64 bits of fresh OS-CSPRNG randomness per reservation batch (defense-in-depth).
-2. **Durable Reservation-Before-Use (WAL / Metadata High-Water Mark):**
-   - Before encrypting any record in a session, `ark-storage` MUST durably persist (with `fsync` / `FlushFileBuffers` per `ST-23`) a reserved counter ceiling `next_reserved_counter = current_high_water_mark + BATCH_SIZE` (e.g., `BATCH_SIZE = 1024`) into the authenticated workspace state/journal.
-   - In-memory encryption may only consume counters strictly below the durably persisted `next_reserved_counter`.
-   - On crash or unclean shutdown, any unused counters in the previous batch are **abandoned**; the next startup resumes at `next_reserved_counter` (or increments `epoch_id`), guaranteeing that a crashed write's nonce can never be reissued.
-   - Exhaustion of `u64::MAX` in either `nonce_counter` or `epoch_id` fails closed (`AeadError::NonceExhausted`) and requires full workspace re-keying.
+   - Bytes `0..8`: `epoch_id` (`u64` BE) — allocator namespace fixed for the active key generation.
+   - Bytes `8..16`: unique counter (u64 BE).
+   - Bytes `16..24`: fresh eight-byte salt shared within one reservation batch.
+
+2. **Entropy boundary.** The trusted writer-side reservation allocator owns a direct dependency on the OS randomness adapter `getrandom::fill` (getrandom 0.3 API, OS-backed targets only). Fill the entire eight-byte salt before reserving each batch. On error discard the buffer and return a fieldless reservation failure without issuing a token or ciphertext. No fallback, test RNG in production, or implicit RNG in the cipher. ST-07/ST-08 review the exact dependency pin and platform coverage before use.
+
+3. **Reservation authority.** One exclusive, fenced writer per workspace/key scope serializes reservations across threads, processes and handles. While holding that lease, load the authenticated exclusive ceiling H, check addition for overflow, and durably commit H+B before issuing any counters in [H,H+B). Storage supplies the ST-23 persistence backend to the trusted allocator; ordinary record writers cannot import ranges, construct tokens or attest durability themselves. The reservation metadata must be authenticatable and publishable without first sealing a record from the batch it reserves. ST-08 must demonstrate this bootstrap path. Ambiguous persistence or lease loss invalidates the allocator and all outstanding tokens; reopen and recover the durable ceiling before resuming.
+
+4. **Single use.** Only the allocator inside the trusted Crypto boundary constructs a ReservedNonce. Its synchronized cursor advances before a token escapes. seal consumes the token by value, verifies its active writer lease, workspace, purpose and key generation, and burns the counter on every outcome. Keep the lease valid throughout sealing. Bytes parsed from disk are usable only with open. On restart discard the old batch and start the next reservation at the recovered exclusive ceiling. Exhaustion fails closed.
 
 ---
 
@@ -166,7 +177,7 @@ Reusing a `(key, nonce)` pair under XChaCha20-Poly1305 catastrophically compromi
    - During WAL replay (`ST-13`), `ark-storage` only **opens** (authenticates and decrypts) existing journal/manifest records using their stored `(nonce, aad, ciphertext, tag)`.
    - Re-reading or re-applying an already-sealed, validly authenticated record during crash recovery does **not** perform new encryption and therefore does **not** risk nonce reuse.
 2. **New Encryption During or After Recovery (e.g., Checkpoint / Compensation Record):**
-   - Any **new** ciphertext written during or after recovery MUST use a freshly reserved nonce strictly above the durably persisted high-water mark (and preferably after advancing `epoch_id` on unclean recovery).
+   - Any **new** ciphertext written during or after recovery MUST use a freshly reserved nonce from a newly committed range beginning at the recovered exclusive ceiling.
    - Storage MUST NEVER overwrite or re-encrypt a partially written record in place with the same nonce.
 
 ---
@@ -180,9 +191,7 @@ Cloning a workspace directory/container on disk or restoring an older backup sna
 1. **Clone / Fork Operation:**
    - A supported ARK workspace clone MUST generate a **new `WorkspaceId`** and derive/rotate to a **fresh workspace master key** (and fresh Argon2id salt) so the cloned workspace never shares AEAD keys with the source.
 2. **Backup Restore Operation:**
-   - Restoring a workspace from a backup snapshot MUST either:
-     - Rotate the workspace master key (re-wrap/re-key) before accepting new writes, **OR**
-     - Advance `epoch_id` to a value strictly greater than any previously used epoch (or generate a fresh random 64-bit `epoch_id` combined with a fresh `csprng_salt` if key rotation is deferred, with full key rotation strongly preferred for production).
+   - Open restored or possibly rolled-back state read-only. Before any new seal, install fresh independent workspace master key material, derive fresh write keys, and durably publish the new key generation and its allocator state under exclusive ownership. Rewrapping the previous master key or incrementing a restored epoch cannot satisfy this requirement. Historical contexts permit authenticated reads only. A crash during rotation leaves writes disabled until recovery verifies a completed transition. This proposal has no same-key restore exception.
 3. **Host-Level Copy Limitation (Honest Boundary):**
    - If a user copies raw workspace files at the OS filesystem level outside ARK and runs both copies concurrently on separate machines without ARK's knowledge, ARK cannot detect the external fork. The 64-bit `csprng_salt` component in the 192-bit XChaCha20 nonce provides defense-in-depth against accidental collision across uncoordinated forks, but ARK explicitly documents host-level silent VM/disk cloning as an environmental boundary requiring external discipline.
 
@@ -203,7 +212,7 @@ Cloning a workspace directory/container on disk or restoring an older backup sna
 ### 9.2 Explicit Zeroization Guarantees & Limitations
 
 - **Guaranteed by `ark-crypto`:**
-  - `StorageAeadContext` implements `ZeroizeOnDrop` (via `chacha20poly1305`'s `zeroize` feature).
+  - `StorageAeadContext` implements `ZeroizeOnDrop` for its owned secret material; ST-07 must verify and document upstream state destruction.
   - Plaintext returned by `open()` is wrapped in `Zeroizing<Vec<u8>>`.
   - Failed `open()` calls zeroize any temporary decrypted buffer before returning `Err`.
 - **Explicitly NOT Guaranteed (Residual Risks):**
@@ -223,6 +232,7 @@ Before any `ST-06` implementation PR in `crates/ark-crypto` can be merged, it MU
 2. **Negative & Tamper Tests:**
    - Single-bit flip in ciphertext, tag, nonce, or **any** single field of `CanonicalStorageAad` (`workspace_id`, `record_generation`, `chunk_or_record_index`, `storage_format_version`, `crypto_suite_id`, `record_purpose_tag`) MUST fail with `AeadError::AuthenticationFailed`.
    - Cross-purpose misuse (e.g., sealing with `DataChunk` context and opening with `ManifestMetadata` or `JournalRecord` context) MUST fail closed.
+   - Test entropy failure, uncertain flush, restart at the exclusive ceiling, concurrent reservations, lease revocation, overflow and restore before/during/after key rotation. Compile-fail cases must reject copied, deserialized, reused or caller-constructed seal tokens. Exercise wrong key epoch, swapped record IDs, invalid variant suffixes and unchanged-chunk reuse across FileGeneration changes.
    - Oversized payload rejection (`PayloadTooLarge`) prior to allocation.
    - Sentinel secret non-leakage in `Display` and `Debug` for `AeadError` and `StorageAeadContext`.
 3. **Fuzzing Targets (`fuzz/`):**
