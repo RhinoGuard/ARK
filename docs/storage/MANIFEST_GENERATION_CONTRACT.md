@@ -129,6 +129,29 @@ The cryptographic contract must preserve these distinctions:
 
 The table is not a wire-format prescription. #76 owns canonical AAD types, field presence, encoding, and the key-epoch lifecycle. #100/#101 own journal record semantics. Conflicts must be resolved jointly; implementations must not add ad-hoc sentinels or infer one field from another.
 
+### 8.1. Per-record key-epoch resolution and rotation
+
+A workspace may contain immutable records encrypted under different key epochs. This is expected when key rotation occurs while unchanged chunks remain reusable. A manifest-wide or workspace-wide active epoch must not be used to guess the epoch of an individual historical record.
+
+For every immutable record reference, the authenticated manifest descriptor must bind the expected `key_epoch` alongside the exact `RecordId`, `RecordGeneration`, record purpose, and chunk coordinate. This per-record epoch is part of the authenticated manifest semantics; it is not inferred from a filename, physical location, nonce, current workspace epoch, or the epoch of a neighboring record.
+
+The record envelope must carry an explicit `key_epoch` selector. The selector is initially untrusted and may be used only to select a candidate historical read key from the workspace key hierarchy. Before any plaintext is released, the reader must:
+1. Resolve the expected epoch from the pinned, authenticated manifest descriptor.
+2. Read the record envelope's epoch selector and require an exact match with the manifest's expected epoch.
+3. Derive or retrieve the read key scoped to that workspace and epoch.
+4. Authenticate the record using the canonical purpose-specific AAD, including the same `key_epoch`, record identity/generation, and applicable object/chunk context.
+5. Reject the record and fail closed if the epoch is absent, substituted, out of the permitted domain, mismatched, or its historical key is unavailable.
+
+The manifest descriptor and record AAD provide complementary bindings: the authenticated manifest says which epoch is expected for that reference; the record's AEAD tag proves that the ciphertext was created under the matching epoch and context. Neither the untrusted envelope selector nor a valid tag alone makes a record current or reachable.
+
+A mixed-epoch manifest is valid only when each referenced record independently satisfies this mapping and authentication procedure. For example, unchanged chunks may remain under epoch E while changed chunks are written under epoch E+1. The manifest must record E for the former references and E+1 for the latter. An implementation must not silently rewrite all references to the active epoch, fall back to another epoch after authentication failure, or accept an epoch substitution even if the candidate key happens to authenticate other data.
+
+Key rotation changes the active write epoch; it does not automatically invalidate historical read epochs. A reader holding a snapshot pins that authenticated manifest and the corresponding key-epoch view for the snapshot lifetime. Historical read keys must remain available while any retained manifest, pinned reader, recovery path, or retained record can legitimately reference them. Key retirement is permitted only after the accepted snapshot, checkpoint, recovery, and retention rules prove that no live reference needs the epoch. If a required historical key is unavailable, the read fails closed; the reader must not substitute the current write key.
+
+After restore or any state that may have rolled back, writes remain disabled. Writes may resume only after the restore path installs fresh independent workspace master-key material, derives fresh write keys under a new key generation, and durably publishes the new key-generation state together with a safely initialized nonce-allocation state under the #76/#78 contract. Merely incrementing a restored epoch, rewrapping the old master key, or trusting a restored allocator ceiling is insufficient. A crash or ambiguous durability result during this transition leaves the workspace read-only until recovery verifies the complete transition. Historical keys needed to read retained records remain read-only and available subject to the retention rules above.
+
+These are semantic requirements. #76 owns the exact typed AAD and key-derivation contract; #78 owns allocator and restore/rotation mechanics. The final manifest codec must encode the per-record epoch field canonically and within the approved bounds.
+
 AEAD authenticity does not prevent replacement of the entire workspace with an older valid authenticated snapshot. This contract makes no anti-rollback claim without a trusted monotonic anchor outside attacker-replaceable workspace storage.
 
 ## 9. Validation and fail-closed rules
@@ -138,6 +161,9 @@ The manifest validator and recovery engine must reject at least:
 - missing, extra, overlapping, or out-of-range chunk references;
 - a referenced `RecordId` whose immutable `RecordGeneration` does not match;
 - record purpose, workspace, file, chunk coordinate, or version-context mismatch;
+- a manifest-declared per-record `key_epoch` that is missing, invalid, or inconsistent with the record envelope/AAD;
+- an epoch substitution, fallback to an unrelated epoch, or attempted read when the required historical key is unavailable;
+- a snapshot read whose pinned manifest/key-epoch view is silently changed during key rotation;
 - a file-generation regression within the accepted parent/target transition;
 - a transaction whose parent generation is not the active committed parent;
 - a manifest that claims a target generation inconsistent with its authenticated journal commit;
@@ -151,7 +177,7 @@ A failure must not result in partial plaintext publication or a mixed-generation
 ## 10. Required cross-owner decisions
 
 Before this contract can be accepted:
-- **Crypto / Saleh:** reconcile data-chunk AAD with immutable record reuse; define the authenticated `key_epoch` field for journal records; align restore/clone/key-epoch behavior with nonce allocation in #78.
+- **Crypto / Saleh:** reconcile data-chunk AAD with immutable record reuse; define the authenticated `key_epoch` field for every record purpose, including journal records; define historical read-key availability and restore/clone/key-epoch behavior with nonce allocation in #78.
 - **Reliability / Ali:** reconcile journal parent/target generation fields, commit uncertainty, checkpoint semantics, replay idempotence, and stale/unreachable record handling with #100/#101.
 - **Storage / Elman:** define the final typed generation model, manifest reference structure, identity lifecycle, and mapping between workspace and manifest generations; then bind those decisions to the accepted envelope and codec contracts.
 
