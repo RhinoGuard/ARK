@@ -1,6 +1,6 @@
 # ARK Storage AEAD & Key-Context Cryptographic Contract (`[ST-06]`)
 
-- **Status:** **PROPOSED FOR OWNER REVIEW** — Not binding until explicitly approved by Systems/Storage (`@ElmanCod110`) and Security Validation (`@alieliteworks-debug`).
+- **Status:** Design approved by Systems/Storage and Security Validation in merged [PR #124](https://github.com/RhinoGuard/ARK/pull/124). #76 remains open for implementation evidence and cross-contract reconciliation. New clarifications below are submitted for owner review.
 - **Issue:** [ST-06 / Issue #76](https://github.com/RhinoGuard/ARK/issues/76) (Parent: [ST-00 / Issue #70](https://github.com/RhinoGuard/ARK/issues/70))
 - **Accountable Owner:** Saleh (`@ZeroTrace79`) — Crypto Subsystem
 - **Required Reviewers:** Elman (`@ElmanCod110`), Ali (`@alieliteworks-debug`)
@@ -8,7 +8,7 @@
 - **Relevant Invariants:** `ARK-SEC-013` through `ARK-SEC-020`, `ARK-SEC-027`, `ARK-SEC-028`, `ARK-SEC-030`, `ARK-SEC-031`
 
 > **Scope Discipline & Non-Implementation Notice:**
-> This document is a **reviewable cryptographic contract specification** for Storage Sprint 01 (`ST-06`). It intentionally introduces **no runtime implementation**, **no `Cargo.toml` dependency changes**, and **no unapproved persistent wire-format assumptions**. Implementation in `crates/ark-crypto` must not begin until this contract receives two qualified non-author approvals (`@ElmanCod110` and `@alieliteworks-debug`).
+> PR #124 records design acceptance. Production issuance requires the #78 allocator, a verified #93 durability capability and an independently reviewed bootstrap path. Persistent format choices remain with their owning contracts.
 
 ---
 
@@ -100,7 +100,7 @@ impl StorageAeadContext {
    - `ark-storage` holds opaque `StorageAeadContext` handles (or borrows them for the duration of an unlocked session).
    - `ark-storage` **never** receives `[u8; 32]` raw keys, KEKs, or master keys, and **never** calls `Hkdf` or `XChaCha20Poly1305::new` directly.
 3. **Session Lock / Teardown:**
-   - When a workspace locks or a session terminates, the owning coordinator drops all `StorageAeadContext` handles, triggering `ZeroizeOnDrop` on the underlying key schedule.
+   - When a workspace locks or a session terminates, the owning coordinator drops all `StorageAeadContext` handles, wiping ARK-owned key storage and dropping the cipher.
 
 ---
 
@@ -163,7 +163,7 @@ Reusing a `(key, nonce)` pair under XChaCha20-Poly1305 catastrophically compromi
    - Bytes `8..16`: unique counter (u64 BE).
    - Bytes `16..24`: fresh eight-byte salt shared within one reservation batch.
 
-2. **Entropy boundary.** The trusted writer-side reservation allocator owns a direct dependency on the OS randomness adapter `getrandom::fill` (getrandom 0.3 API, OS-backed targets only). Fill the entire eight-byte salt before reserving each batch. On error discard the buffer and return a fieldless reservation failure without issuing a token or ciphertext. No fallback, test RNG in production, or implicit RNG in the cipher. ST-07/ST-08 review the exact dependency pin and platform coverage before use.
+2. **Entropy boundary.** The trusted writer-side reservation allocator owns a direct dependency on the OS randomness adapter `getrandom::fill` (getrandom 0.3 API, OS-backed targets only). Fill the entire eight-byte salt before reserving each batch. On error discard the buffer and return a fieldless reservation failure without issuing a token or ciphertext. No fallback, test RNG in production, or implicit RNG in the cipher. For #78 the proposed manifest entry is `getrandom = { version = "=0.3.4", default-features = false, features = [] }`. Use the default OS backend without custom cfg, legacy override or application fallback. The supported target scope is native Windows 10+ (ProcessPrng), Linux (getrandom, with the crate's initialized kernel-device fallback where available) and macOS (getentropy). Entropy and storage durability are separate capabilities; platform qualification requires tests on the actual targets. See the [versioned backend matrix](https://docs.rs/getrandom/0.3.4/getrandom/) and [feature list](https://docs.rs/crate/getrandom/0.3.4/features).
 
 3. **Reservation authority.** One exclusive, fenced writer per workspace/key scope serializes reservations across threads, processes and handles. While holding that lease, load the authenticated exclusive ceiling H, check addition for overflow, and durably commit H+B before issuing any counters in [H,H+B). Storage supplies the ST-23 persistence backend to the trusted allocator; ordinary record writers cannot import ranges, construct tokens or attest durability themselves. The reservation metadata must be authenticatable and publishable without first sealing a record from the batch it reserves. ST-08 must demonstrate this bootstrap path. Ambiguous persistence or lease loss invalidates the allocator and all outstanding tokens; reopen and recover the durable ceiling before resuming.
 
@@ -184,7 +184,7 @@ Reusing a `(key, nonce)` pair under XChaCha20-Poly1305 catastrophically compromi
 
 ## 8. Restore & Clone Policy (Preventing Unsafe Key/Nonce Reuse)
 
-Cloning a workspace directory/container on disk or restoring an older backup snapshot creates two divergent timelines that share the same root key and historical `nonce_counter` high-water mark. If both copies continue encrypting under the same key and counter sequence, `(key, nonce)` reuse is guaranteed.
+Cloning a workspace directory/container on disk or restoring an older backup snapshot creates two divergent timelines that share the same root key and historical `nonce_counter` high-water mark. If both copies continue encrypting under the same key and counter sequence, counter ranges can overlap and the salt alone cannot establish uniqueness.
 
 ### 8.1 Mandatory Restore & Clone Safeguards
 
@@ -193,9 +193,15 @@ Cloning a workspace directory/container on disk or restoring an older backup sna
 2. **Backup Restore Operation:**
    - Open restored or possibly rolled-back state read-only. Before any new seal, install fresh independent workspace master key material, derive fresh write keys, and durably publish the new key generation and its allocator state under exclusive ownership. Rewrapping the previous master key or incrementing a restored epoch cannot satisfy this requirement. Historical contexts permit authenticated reads only. A crash during rotation leaves writes disabled until recovery verifies a completed transition. This proposal has no same-key restore exception.
 3. **Host-Level Copy Limitation (Honest Boundary):**
-   - If a user copies raw workspace files at the OS filesystem level outside ARK and runs both copies concurrently on separate machines without ARK's knowledge, ARK cannot detect the external fork. The 64-bit `csprng_salt` component in the 192-bit XChaCha20 nonce provides defense-in-depth against accidental collision across uncoordinated forks, but ARK explicitly documents host-level silent VM/disk cloning as an environmental boundary requiring external discipline.
+   - If a user copies raw workspace files at the OS filesystem level outside ARK and runs both copies concurrently on separate machines without ARK's knowledge, ARK cannot detect the external fork. Such a copy has no supported same-key write mode. Known or suspected copies must stay read-only through fresh-key rotation; undetectable external forks remain outside the guarantee.
 
 ---
+
+### 8.2 Collision budget across forks
+
+Condition on the same effective key, allocator epoch and overlapping counters. Two independently salted batches collide with probability 2^-64, regardless of how many counter positions they share. For n independent branches each reserving the same interval once, the exact probability is 1 − ∏(1 − i/2^64), i = 0 … n−1. The union bound is n(n−1)/2^65: at n = 1,000,000 it is about 2.71 × 10^-8. At n = 2^32 the birthday approximation gives 39.35%. For multiple batches count overlapping batch pairs once per pair. Disjoint counters cannot collide within an epoch. A cloned live allocator or repeated RNG state invalidates independence and can repeat an entire nonce with certainty.
+
+Consequently the salt contributes no uniqueness credit to supported forks or restores. Retain the reviewed nonce layout, require independent write keys for every supported divergent timeline, fence old writers, and withhold tokens whenever lineage or durable reservation is uncertain.
 
 ## 9. Secret-Safe Errors & Zeroization Limitations
 
@@ -212,7 +218,7 @@ Cloning a workspace directory/container on disk or restoring an older backup sna
 ### 9.2 Explicit Zeroization Guarantees & Limitations
 
 - **Guaranteed by `ark-crypto`:**
-  - `StorageAeadContext` implements `ZeroizeOnDrop` for its owned secret material; ST-07 must verify and document upstream state destruction.
+  - `StorageAeadContext` implements `ZeroizeOnDrop` for its owned secret material; in the pinned upstream [cipher implementation](https://docs.rs/chacha20poly1305/0.10.1/src/chacha20poly1305/lib.rs.html), `Drop` calls `self.key.as_mut_slice().zeroize()` and the cipher implements `ZeroizeOnDrop`. This evidence covers the stored key; transient round state and machine-level copies have separate lifetimes.
   - Plaintext returned by `open()` is wrapped in `Zeroizing<Vec<u8>>`.
   - Failed `open()` calls zeroize any temporary decrypted buffer before returning `Err`.
 - **Explicitly NOT Guaranteed (Residual Risks):**
@@ -239,5 +245,5 @@ Before any `ST-06` implementation PR in `crates/ark-crypto` can be merged, it MU
    - `fuzz_aead_aad_and_open`: Feeds arbitrary untrusted `(aad_bytes, nonce, ciphertext, tag)` into `CanonicalStorageAad` parsing and `open()`, asserting zero panics, bounded memory allocation, and fail-closed rejection.
 4. **Remaining Open Gates / Limitations:**
    - Exact `MAX_AEAD_PLAINTEXT_LEN` and chunk size alignment depend on `ADR-0006` / Storage format schema finalization (`ST-02`).
-   - Durable nonce high-water mark persistence depends on `ST-13` (Journal/WAL) and `ST-23` (Durable I/O).
+   - Durable nonce high-water mark persistence requires #78 and #93 evidence, including cross-process fencing, authenticated bootstrap metadata and a verified durable barrier. An in-memory test double cannot authorize writes.
    - This contract does **not** provide anti-rollback protection against an attacker replacing the entire workspace container with an older validly authenticated snapshot (per ADR-0006 Section 2).

@@ -67,3 +67,41 @@ fn pinned_cipher_implements_zeroize_on_drop() {
     fn check<T: ZeroizeOnDrop>() {}
     check::<XChaCha20Poly1305>();
 }
+
+#[test]
+fn file_key_matches_independent_rfc5869_derivation() -> Result<(), ark_crypto::kdf::HkdfError> {
+    use ark_crypto::kdf::{HkdfIkm, HkdfKeyPurpose, derive_purpose_subkey};
+    // Independent .NET HMACSHA256: PRK = HMAC(32 zeros, 32 * 0x42);
+    // T1 = HMAC(PRK, ASCII("ARK/v1/file-key") || 0x01).
+    let root = [0x42; 32];
+    let actual = derive_purpose_subkey(
+        HkdfIkm::from_key_array(&root),
+        None,
+        HkdfKeyPurpose::FileKey,
+    )?;
+    assert_eq!(
+        &*actual,
+        &[
+            0xC6, 0xA4, 0xE1, 0x00, 0x04, 0xC4, 0xC7, 0x17, 0xF3, 0xE3, 0x57, 0x85, 0x6B, 0xC8,
+            0x55, 0xD8, 0xAD, 0x24, 0x66, 0xA9, 0x0E, 0xC2, 0x0A, 0xB8, 0x29, 0x2B, 0xDF, 0x1E,
+            0x94, 0x17, 0x6E, 0x52
+        ]
+    );
+    assert!(HkdfIkm::from_slice(&[0; 15]).is_err());
+    assert!(
+        derive_purpose_subkey(
+            HkdfIkm::from_key_array(&root),
+            Some(&[0; 65]),
+            HkdfKeyPurpose::FileKey
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[test]
+fn native_batch_salt_provider_accepts_eight_byte_request() {
+    let mut salt = [0u8; 8];
+    assert!(getrandom::fill(&mut salt).is_ok());
+}
