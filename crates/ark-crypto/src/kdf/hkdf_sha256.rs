@@ -52,6 +52,8 @@ pub enum HkdfKeyPurpose {
     AuditKey,
     /// Subkey used for recovery bundle wrapping (`"ARK/v1/recovery-key"`).
     RecoveryKey,
+    /// Storage journal record key.
+    JournalKey,
 }
 
 impl HkdfKeyPurpose {
@@ -63,6 +65,7 @@ impl HkdfKeyPurpose {
             Self::ProjectKey => b"ARK/v1/project-key",
             Self::FileKey => b"ARK/v1/file-key",
             Self::MetadataKey => b"ARK/v1/metadata-key",
+            Self::JournalKey => b"ARK/v1/journal-key",
             Self::AuditKey => b"ARK/v1/audit-key",
             Self::RecoveryKey => b"ARK/v1/recovery-key",
         }
@@ -115,6 +118,7 @@ impl<'a> HkdfContext<'a> {
             HkdfKeyPurpose::ProjectKey,
             HkdfKeyPurpose::FileKey,
             HkdfKeyPurpose::MetadataKey,
+            HkdfKeyPurpose::JournalKey,
             HkdfKeyPurpose::AuditKey,
             HkdfKeyPurpose::RecoveryKey,
         ]

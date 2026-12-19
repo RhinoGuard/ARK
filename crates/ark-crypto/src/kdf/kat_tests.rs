@@ -238,14 +238,15 @@ fn kat_ark_v1_project_key_subkey_derivation() -> Result<(), HkdfError> {
     Ok(())
 }
 
-/// Locks the exact ARK/v1 bytes and registered semantics for all six HKDF purposes.
+/// Locks the exact ARK/v1 bytes and registered semantics for all seven HKDF purposes.
 #[test]
 fn hkdf_registered_purpose_registry_is_stable() -> Result<(), HkdfError> {
-    let cases: [(HkdfKeyPurpose, &[u8]); 6] = [
+    let cases: [(HkdfKeyPurpose, &[u8]); 7] = [
         (HkdfKeyPurpose::WorkspaceKey, b"ARK/v1/workspace-key"),
         (HkdfKeyPurpose::ProjectKey, b"ARK/v1/project-key"),
         (HkdfKeyPurpose::FileKey, b"ARK/v1/file-key"),
         (HkdfKeyPurpose::MetadataKey, b"ARK/v1/metadata-key"),
+        (HkdfKeyPurpose::JournalKey, b"ARK/v1/journal-key"),
         (HkdfKeyPurpose::AuditKey, b"ARK/v1/audit-key"),
         (HkdfKeyPurpose::RecoveryKey, b"ARK/v1/recovery-key"),
     ];
