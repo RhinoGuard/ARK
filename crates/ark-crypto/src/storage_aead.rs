@@ -24,6 +24,7 @@ pub enum Purpose {
 }
 
 /// Purpose-specific, fixed-width fields in ST-06 order.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum RecordBinding {
     /// File identity and logical chunk coordinate.
     DataChunk {
@@ -50,9 +51,9 @@ pub enum RecordBinding {
     },
 }
 
-/// Expected context supplied from the authenticated reference. Storage must
-/// validate supported versions, flags and generation relationships in its codec.
-pub struct CanonicalStorageAad {
+/// Parsed or staged metadata. These fields alone cannot authorize an AEAD operation.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct RecordAadFields {
     /// Storage format version.
     pub format: u16,
     /// Metadata schema version.
@@ -73,7 +74,68 @@ pub struct CanonicalStorageAad {
     pub binding: RecordBinding,
 }
 
-impl CanonicalStorageAad {
+/// Immutable reference resolved by the trusted ST-09 Storage boundary: a pinned
+/// authenticated manifest/root/journal reference for reads, or a validated
+/// transaction descriptor for writes. The selected local registry entry and the
+/// expected fields must come from independent authorities. The record header
+/// must never supply either authority. Until ST-09 provides that integration,
+/// only module tests issue references; there is no public constructor.
+pub struct StorageAadReference {
+    expected: RecordAadFields,
+    profile: AadProfile,
+}
+
+// One reviewed combination of storage format, schema and cipher suite.
+// No persisted registry numbers or flag assignments are selected in ST-07.
+struct AadProfile {
+    format: u16,
+    schema: u16,
+    suite: u16,
+    known_critical_flags: u32,
+}
+
+impl StorageAadReference {
+    /// Bind candidate metadata to the selected registry entry and the exact
+    /// immutable reference. Generation equality includes the variant-specific
+    /// manifest/workspace generations. Selection of a legal parent/target
+    /// transition is the trusted resolver's responsibility.
+    pub fn bind(&self, candidate: &RecordAadFields) -> Result<CanonicalStorageAad, AeadError> {
+        if candidate.format != self.profile.format
+            || candidate.schema != self.profile.schema
+            || candidate.suite != self.profile.suite
+            || candidate.flags & !self.profile.known_critical_flags != 0
+            || candidate != &self.expected
+        {
+            return Err(AeadError::AuthenticationFailed);
+        }
+        Ok(CanonicalStorageAad(self.expected))
+    }
+}
+
+/// Checked snapshot of record AAD. Both AEAD entry points require this type.
+///
+/// ```compile_fail,E0423
+/// use ark_crypto::storage_aead::{CanonicalStorageAad, RecordAadFields};
+/// fn unchecked(fields: RecordAadFields) -> CanonicalStorageAad {
+///     CanonicalStorageAad(fields)
+/// }
+/// ```
+/// A raw record cannot be passed to either operation:
+/// ```compile_fail,E0308
+/// use ark_crypto::storage_aead::{RecordAadFields, ReservedNonce, StorageAeadContext};
+/// fn unchecked(ctx: &StorageAeadContext, token: ReservedNonce<'_>, raw: &RecordAadFields) {
+///     let _ = ctx.seal(token, raw, b"record");
+/// }
+/// ```
+/// ```compile_fail,E0308
+/// use ark_crypto::storage_aead::{RecordAadFields, StorageAeadContext};
+/// fn unchecked(ctx: &StorageAeadContext, raw: &RecordAadFields) {
+///     let _ = ctx.open(&[0; 24], raw, &[], &[0; 16]);
+/// }
+/// ```
+pub struct CanonicalStorageAad(RecordAadFields);
+
+impl RecordAadFields {
     fn purpose(&self) -> Purpose {
         match self.binding {
             RecordBinding::DataChunk { .. } => Purpose::DataChunk,
@@ -225,9 +287,9 @@ impl StorageAeadContext {
         if len > MAX_RECORD_BYTES {
             return Err(AeadError::PayloadTooLarge);
         }
-        if self.workspace != aad.workspace
-            || self.key_epoch != aad.key_epoch
-            || self.purpose != aad.purpose()
+        if self.workspace != aad.0.workspace
+            || self.key_epoch != aad.0.key_epoch
+            || self.purpose != aad.0.purpose()
         {
             return Err(AeadError::AuthenticationFailed);
         }
@@ -244,7 +306,7 @@ impl StorageAeadContext {
         if !std::ptr::eq(self, reservation.context) {
             return Err(AeadError::AuthenticationFailed);
         }
-        self.encrypt(reservation.nonce, &aad.encode(), plaintext)
+        self.encrypt(reservation.nonce, &aad.0.encode(), plaintext)
     }
     fn encrypt(
         &self,
@@ -271,7 +333,7 @@ impl StorageAeadContext {
         tag: &[u8; 16],
     ) -> Result<Zeroizing<Vec<u8>>, AeadError> {
         self.check(aad, ciphertext.len())?;
-        self.decrypt(nonce, &aad.encode(), ciphertext, tag)
+        self.decrypt(nonce, &aad.0.encode(), ciphertext, tag)
     }
     fn decrypt(
         &self,

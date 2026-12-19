@@ -8,8 +8,8 @@ fn context() -> Result<StorageAeadContext, AeadError> {
         Purpose::DataChunk,
     )
 }
-fn fields() -> CanonicalStorageAad {
-    CanonicalStorageAad {
+fn fields() -> RecordAadFields {
+    RecordAadFields {
         format: 1,
         schema: 1,
         suite: 1,
@@ -68,7 +68,8 @@ fn record_boundaries_and_tampering() -> Result<(), AeadError> {
             _fence: fence.read().map_err(|_| AeadError::EncryptionFailed)?,
         })
     };
-    let mut aad = fields();
+    let mut raw = fields();
+    let mut aad = reference(raw).bind(&raw)?;
     for (number, len) in [0, 1, MAX_RECORD_BYTES].into_iter().enumerate() {
         let plain = vec![42; len];
         let r = ctx.seal(token(number as u8)?, &aad, &plain)?;
@@ -94,7 +95,10 @@ fn record_boundaries_and_tampering() -> Result<(), AeadError> {
             0 => r.nonce[0] ^= 1,
             1 => r.tag[0] ^= 1,
             2 => r.ciphertext[0] ^= 1,
-            _ => aad.record[0] ^= 1,
+            _ => {
+                raw.record[0] ^= 1;
+                aad = reference(raw).bind(&raw)?;
+            }
         };
         assert_eq!(
             ctx.open(&r.nonce, &aad, &r.ciphertext, &r.tag),
@@ -104,10 +108,14 @@ fn record_boundaries_and_tampering() -> Result<(), AeadError> {
             0 => r.nonce[0] ^= 1,
             1 => r.tag[0] ^= 1,
             2 => r.ciphertext[0] ^= 1,
-            _ => aad.record[0] ^= 1,
+            _ => {
+                raw.record[0] ^= 1;
+                aad = reference(raw).bind(&raw)?;
+            }
         };
     }
-    aad.key_epoch += 1;
+    raw.key_epoch += 1;
+    aad = reference(raw).bind(&raw)?;
     assert_eq!(
         ctx.open(&r.nonce, &aad, &r.ciphertext, &r.tag),
         Err(AeadError::AuthenticationFailed)
@@ -133,4 +141,116 @@ fn journal_key_matches_independent_extract_expand() -> Result<(), crate::kdf::Hk
         ]
     );
     Ok(())
+}
+
+// Fixture registry values only. The production resolver has no public issuer.
+fn reference(expected: RecordAadFields) -> StorageAadReference {
+    StorageAadReference {
+        expected,
+        profile: AadProfile {
+            format: 1,
+            schema: 1,
+            suite: 1,
+            known_critical_flags: 0,
+        },
+    }
+}
+
+#[test]
+fn rejects_unsupported_registry_values_even_if_the_descriptor_matches() {
+    let base = fields();
+    for invalid in [
+        RecordAadFields { format: 2, ..base },
+        RecordAadFields { schema: 2, ..base },
+        RecordAadFields { suite: 2, ..base },
+        RecordAadFields {
+            flags: 1 << 31,
+            ..base
+        },
+    ] {
+        assert!(matches!(
+            reference(invalid).bind(&invalid),
+            Err(AeadError::AuthenticationFailed)
+        ));
+    }
+}
+
+#[test]
+fn rejects_stale_generations_before_seal_or_open() -> Result<(), AeadError> {
+    let ctx = context()?;
+    let base = fields();
+    let pinned = reference(base);
+    let valid = pinned.bind(&base)?;
+    let fence = std::sync::RwLock::new(());
+    let token = |n| -> Result<ReservedNonce<'_>, AeadError> {
+        Ok(ReservedNonce {
+            context: &ctx,
+            nonce: [n; 24],
+            _fence: fence.read().map_err(|_| AeadError::EncryptionFailed)?,
+        })
+    };
+    let sealed = ctx.seal(token(0)?, &valid, b"record")?;
+    assert_eq!(
+        ctx.open(&sealed.nonce, &valid, &sealed.ciphertext, &sealed.tag)?
+            .as_slice(),
+        b"record"
+    );
+    for invalid in [
+        RecordAadFields { format: 0, ..base },
+        RecordAadFields { schema: 2, ..base },
+        RecordAadFields { suite: 2, ..base },
+        RecordAadFields { flags: 1, ..base },
+        RecordAadFields {
+            generation: base.generation + 1,
+            ..base
+        },
+        RecordAadFields {
+            key_epoch: base.key_epoch + 1,
+            ..base
+        },
+    ] {
+        let mut reached_cipher_api = false;
+        let seal = pinned.bind(&invalid).and_then(|aad| {
+            reached_cipher_api = true;
+            ctx.seal(token(1)?, &aad, b"record")
+        });
+        let open = pinned.bind(&invalid).and_then(|aad| {
+            reached_cipher_api = true;
+            ctx.open(&sealed.nonce, &aad, &sealed.ciphertext, &sealed.tag)
+        });
+        assert!(!reached_cipher_api);
+        assert!(matches!(seal, Err(AeadError::AuthenticationFailed)));
+        assert!(matches!(open, Err(AeadError::AuthenticationFailed)));
+    }
+    Ok(())
+}
+
+#[test]
+fn purpose_specific_generations_follow_the_pinned_reference() {
+    let manifest = |generation| RecordBinding::ManifestMetadata { generation };
+    let journal = |workspace_generation, manifest_generation| RecordBinding::JournalRecord {
+        transaction: [9; 16],
+        sequence: 4,
+        workspace_generation,
+        manifest_generation,
+    };
+    for (expected, stale) in [
+        (manifest(5), manifest(6)),
+        (journal(4, 8), journal(5, 8)),
+        (journal(4, 8), journal(4, 7)),
+    ] {
+        let pinned = RecordAadFields {
+            binding: expected,
+            ..fields()
+        };
+        let resolver = reference(pinned);
+        assert!(resolver.bind(&pinned).is_ok());
+        assert!(matches!(
+            resolver.bind(&RecordAadFields {
+                binding: stale,
+                ..pinned
+            }),
+            Err(AeadError::AuthenticationFailed)
+        ));
+    }
 }
