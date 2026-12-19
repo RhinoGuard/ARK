@@ -19,10 +19,31 @@ pub enum StorageJournalError {
     CommitOutcomeUnknown,
     /// Appending a record to the underlying journal sink failed before `TxCommit` durability.
     JournalSinkFailed,
+    /// A journal sink, barrier, or receipt did not match the engine's bound backend/session.
+    JournalBackendMismatch,
     /// An explicit resource limit (e.g., max ops per transaction) was exceeded.
     ResourceLimitExceeded,
     /// An unrecoverable integrity or invariant violation forced fail-closed termination.
     FailedClosed,
+}
+
+/// Explicit outcome classification for `JournalSink::append_record` failures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JournalAppendError {
+    /// The sink guarantees zero bytes were written to the journal stream.
+    ZeroBytesWritten(StorageJournalError),
+    /// Bytes may have been partially or completely written before failure; tail is ambiguous.
+    IndeterminateTail(StorageJournalError),
+}
+
+impl JournalAppendError {
+    /// Returns the underlying `StorageJournalError` category.
+    #[must_use]
+    pub const fn kind(&self) -> StorageJournalError {
+        match self {
+            Self::ZeroBytesWritten(err) | Self::IndeterminateTail(err) => *err,
+        }
+    }
 }
 
 impl fmt::Display for StorageJournalError {
@@ -38,6 +59,9 @@ impl fmt::Display for StorageJournalError {
                 "storage commit outcome unknown after flush barrier failure; recovery required"
             }
             Self::JournalSinkFailed => "storage journal append failed",
+            Self::JournalBackendMismatch => {
+                "storage journal sink, barrier, or receipt backend mismatch"
+            }
             Self::ResourceLimitExceeded => "storage journal resource limit exceeded",
             Self::FailedClosed => "storage journal entered fail-closed state",
         };

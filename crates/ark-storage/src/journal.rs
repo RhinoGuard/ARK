@@ -185,6 +185,24 @@ impl WriterLeaseEpoch {
     }
 }
 
+/// Opaque identifier binding a `TransactionEngine` to a single journal backend/session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JournalBackendId([u8; 16]);
+
+impl JournalBackendId {
+    /// Wraps a 16-byte journal backend/session identifier.
+    #[must_use]
+    pub const fn from_bytes(bytes: [u8; 16]) -> Self {
+        Self(bytes)
+    }
+
+    /// Returns the 16-byte representation.
+    #[must_use]
+    pub const fn as_bytes(&self) -> &[u8; 16] {
+        &self.0
+    }
+}
+
 /// Explicit resource bounds for WAL batching and transaction operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WalBatchLimits {
