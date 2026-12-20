@@ -19,11 +19,7 @@ pub(crate) enum BoundsError {
 }
 
 /// Computes the exclusive end of a range, rejecting overflow and values beyond `limit`.
-pub(crate) fn checked_end(
-    offset: u64,
-    length: u64,
-    limit: u64,
-) -> Result<u64, BoundsError> {
+pub(crate) fn checked_end(offset: u64, length: u64, limit: u64) -> Result<u64, BoundsError> {
     let end = offset
         .checked_add(length)
         .ok_or(BoundsError::ArithmeticOverflow)?;
@@ -77,14 +73,8 @@ mod tests {
 
     #[test]
     fn rejects_ranges_outside_limit() {
-        assert_eq!(
-            checked_range(6, 2, 7),
-            Err(BoundsError::ExceedsLimit)
-        );
-        assert_eq!(
-            checked_range(8, 0, 7),
-            Err(BoundsError::ExceedsLimit)
-        );
+        assert_eq!(checked_range(6, 2, 7), Err(BoundsError::ExceedsLimit));
+        assert_eq!(checked_range(8, 0, 7), Err(BoundsError::ExceedsLimit));
     }
 
     #[test]
@@ -98,10 +88,7 @@ mod tests {
     #[test]
     fn checks_count_multiplication_and_budget() {
         assert_eq!(checked_count_bytes(4, 8, 32), Ok(32));
-        assert_eq!(
-            checked_count_bytes(4, 8, 31),
-            Err(BoundsError::ExceedsLimit)
-        );
+        assert_eq!(checked_count_bytes(4, 8, 31), Err(BoundsError::ExceedsLimit));
         assert_eq!(
             checked_count_bytes(u64::MAX, 2, u64::MAX),
             Err(BoundsError::ArithmeticOverflow)
