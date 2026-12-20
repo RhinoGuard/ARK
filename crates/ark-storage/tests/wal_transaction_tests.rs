@@ -213,14 +213,9 @@ fn happy_path_enforces_exact_wal_and_barrier_order() -> Result<(), StorageJourna
 
     let auth =
         engine.mark_checkpointed(&mut backend.sink, &mut backend.barrier, JournalSeq::new(4))?;
-    assert_eq!(
-        auth,
-        CheckpointAuthorization {
-            generation: ManifestGeneration::new(2),
-            marker_seq: JournalSeq::new(4),
-            safe_reclaim_before_seq: JournalSeq::new(4),
-        }
-    );
+    assert_eq!(auth.generation(), ManifestGeneration::new(2));
+    assert_eq!(auth.marker_seq(), JournalSeq::new(4));
+    assert_eq!(auth.safe_reclaim_before_seq(), JournalSeq::new(4));
     assert_eq!(engine.state(), TransactionState::Checkpointed);
     assert_eq!(
         backend.barrier.barrier_log,
