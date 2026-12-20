@@ -574,11 +574,12 @@ fn unrelated_backend_barrier_cannot_advance_committed_generation() -> Result<(),
     engine.append_commit(&mut primary.sink, 1, JournalSeq::new(2))?;
 
     let wrong_flush = engine.flush_journal_commit(&mut unrelated.barrier);
+    assert_eq!(wrong_flush, Err(StorageJournalError::CommitOutcomeUnknown));
+    assert_eq!(engine.state(), TransactionState::CommitOutcomeUnknown);
     assert_eq!(
-        wrong_flush,
-        Err(StorageJournalError::JournalBackendMismatch)
+        engine.abort_tx(&mut primary.sink, AbortReasonCode::CallerCancelled),
+        Err(StorageJournalError::CommitOutcomeUnknown)
     );
-    assert_eq!(engine.state(), TransactionState::FailedClosed);
     assert_eq!(
         engine.active_committed_generation(),
         ManifestGeneration::new(1)
