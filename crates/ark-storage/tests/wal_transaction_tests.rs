@@ -7,7 +7,7 @@ use ark_storage::journal::{
     WriterLeaseEpoch,
 };
 use ark_storage::transaction::{
-    AppendReceipt, CheckpointAuthorization, DurableIoBarrier, DurableMarkerReceipt, JournalSink,
+    AppendReceipt, DurableIoBarrier, DurableMarkerReceipt, JournalSink,
     PublishedRootReceipt, TransactionEngine, TransactionState,
 };
 
@@ -627,7 +627,7 @@ fn checkpoint_failure_between_steps_prevents_duplicate_marker_and_unsafe_reclaim
         &mut backend1.barrier,
         JournalSeq::new(4),
     )?;
-    assert_eq!(auth.marker_seq, JournalSeq::new(4));
+    assert_eq!(auth.marker_seq(), JournalSeq::new(4));
     assert_eq!(engine1.state(), TransactionState::Checkpointed);
     assert_eq!(backend1.sink.records.len(), 4);
 
