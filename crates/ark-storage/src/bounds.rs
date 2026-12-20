@@ -88,7 +88,10 @@ mod tests {
     #[test]
     fn checks_count_multiplication_and_budget() {
         assert_eq!(checked_count_bytes(4, 8, 32), Ok(32));
-        assert_eq!(checked_count_bytes(4, 8, 31), Err(BoundsError::ExceedsLimit));
+        assert_eq!(
+            checked_count_bytes(4, 8, 31),
+            Err(BoundsError::ExceedsLimit)
+        );
         assert_eq!(
             checked_count_bytes(u64::MAX, 2, u64::MAX),
             Err(BoundsError::ArithmeticOverflow)
