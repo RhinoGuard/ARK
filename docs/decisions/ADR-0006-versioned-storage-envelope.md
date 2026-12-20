@@ -159,19 +159,20 @@ The following is a logical ordering, not a platform-independent durability claim
 1. Create a new unpublished generation in a staging namespace.
 2. Write all new immutable data/metadata segments using bounded, canonical framing.
 3. Authenticate and validate the new manifest/root and every required reference.
-4. Flush the files and metadata required by the accepted platform I/O contract.
-5. Publish the new root through the accepted atomic/recoverable replacement operation.
-6. Flush the containing directory or equivalent namespace metadata where the platform contract requires it.
-7. Only after the durable commit boundary defined by #93 and the transaction protocol in #83/#101 may Storage report durable success.
-8. Retain the previous valid generation until the new generation is known recoverable and the accepted reclamation policy permits deletion.
+4. Execute the accepted `DataFlushBarrier` for all data/metadata referenced by the transaction.
+5. Append the journal commit record and execute the accepted `JournalFlushBarrier`.
+6. **Only after `JournalFlushBarrier` succeeds may Storage acknowledge the transaction as durably committed to its caller.** A failed or ambiguous commit append/flush is `CommitOutcomeUnknown`, not an abort; writes remain blocked until recovery resolves it.
+7. Publish the matching manifest/index root through the accepted atomic/recoverable replacement operation.
+8. Flush the containing directory or equivalent namespace metadata where the platform contract requires it, then append and durably flush the matching checkpoint marker.
+9. Retain the previous valid generation until snapshot/recovery-retention rules and the accepted reclamation policy permit deletion. A checkpoint/reclamation authorization is distinct from the caller's durable-commit acknowledgement.
 
-The final transaction order, journal commit record, flush barriers, rename behavior, and error mapping are owned by #83/#84 and #93. This ADR does not claim that a filesystem rename or directory operation is durable on every platform.
+The final transaction order, journal commit record, flush barriers, rename behavior, and error mapping are owned by #83/#84/#101 and #93. This ADR does not claim that a filesystem rename or directory operation is durable on every platform. The logical distinction is: `JournalFlushBarrier` establishes durable transaction commit; root publication plus durable checkpoint marker establishes checkpoint/reclamation progress. The latter must never be used to retroactively redefine the former.
 
 Recovery must distinguish at least these outcomes:
 - **Proven pre-commit abort:** no durable commit decision exists; the prior committed root remains authoritative and the incomplete transaction may be safely discarded according to the journal contract.
 - **Indeterminate commit:** the commit append/flush result cannot establish whether a durable commit decision exists. The store remains unavailable for new writes until recovery resolves the journal; it must not report abort or success by guess.
-- **Durable commit, publication/checkpoint pending:** a commit decision is durable, but the new root may not yet be durably published. Readers already pinned to the prior authenticated root may continue only under the snapshot rules; recovery must replay/reconcile the durable transaction and complete or safely resolve publication before writes resume.
-- **Published/recovered commit:** the matching authenticated root and journal state satisfy the accepted durability/recovery contract; only then may the transaction be acknowledged as durable and old generations considered for reclamation.
+- **Durable commit, publication/checkpoint pending:** `JournalFlushBarrier` established the commit decision, so the transaction may already have been acknowledged as durable. The matching root/checkpoint is not yet complete; checkpointing and reclamation remain blocked, and recovery must replay/reconcile the durable transaction before writes resume under the state-machine contract.
+- **Published/checkpointed commit:** the matching authenticated root and checkpoint marker are durable. This permits checkpoint progress, subject to independent snapshot and recovery-retention checks; it is not the point at which the transaction first becomes durably committed.
 
 A failure after a durable journal commit is not equivalent to a pre-commit failure. The implementation must preserve the evidence needed for recovery and must never reopen for writes while a durable transaction remains unresolved.
 
@@ -268,7 +269,7 @@ These semantic constraints are not authorization to choose byte widths, numeric 
 7. Final physical layout after #93 platform durability and namespace evidence.
 8. Numeric parser/resource limits based on threat-model budgets, supported workloads, and benchmarks; no arbitrary numeric ceilings are selected here.
 9. Whether an external anti-rollback anchor will be supported; absent one, rollback to an older complete authenticated image remains possible.
-10. Clone/restore policy for read-only access versus resuming writes, including fresh independent write keys and durable allocator initialization (#76/#78/#93).
+10. Clone/restore execution contract: define the explicit read-only restored state, the transition that can enable writes, and how that transition proves fresh independent write-key material plus durable nonce-reservation state and cross-process writer fencing are established before any write-capable API is exposed (#76/#78/#93). The policy statement alone is not an implementation mechanism; until the mechanism and crash/fork/restore tests exist, restored clones must remain read-only.
 11. Migration compatibility matrix and whether any in-place upgrade path is permitted.
 
 ## 12. Implementation gate
