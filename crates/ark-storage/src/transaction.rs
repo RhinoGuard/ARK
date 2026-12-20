@@ -150,16 +150,22 @@ pub struct CheckpointAuthorization {
 impl CheckpointAuthorization {
     /// Returns the published and durable manifest generation.
     #[must_use]
-    pub const fn generation(self) -> ManifestGeneration { self.generation }
+    pub const fn generation(self) -> ManifestGeneration {
+        self.generation
+    }
 
     /// Returns the durably flushed checkpoint marker sequence.
     #[must_use]
-    pub const fn marker_seq(self) -> JournalSeq { self.marker_seq }
+    pub const fn marker_seq(self) -> JournalSeq {
+        self.marker_seq
+    }
 
     /// Returns the checkpoint's proposed safe-reclamation floor.
     /// Consumers must additionally enforce snapshot and recovery retention.
     #[must_use]
-    pub const fn safe_reclaim_before_seq(self) -> JournalSeq { self.safe_reclaim_before_seq }
+    pub const fn safe_reclaim_before_seq(self) -> JournalSeq {
+        self.safe_reclaim_before_seq
+    }
 }
 
 /// Narrow sink abstraction for appending logical `WalRecord` entries (`ST-14.1`).
@@ -320,8 +326,16 @@ impl TransactionEngine {
                 if receipt.backend_id() != self.backend_id || receipt.seq() != expected_seq {
                     // The sink returned success, so bytes may already have been appended.
                     // A malformed TxCommit receipt therefore leaves the commit outcome unknown.
-                    self.state = if is_commit { TransactionState::CommitOutcomeUnknown } else { TransactionState::FailedClosed };
-                    return Err(if is_commit { StorageJournalError::CommitOutcomeUnknown } else { StorageJournalError::JournalBackendMismatch });
+                    self.state = if is_commit {
+                        TransactionState::CommitOutcomeUnknown
+                    } else {
+                        TransactionState::FailedClosed
+                    };
+                    return Err(if is_commit {
+                        StorageJournalError::CommitOutcomeUnknown
+                    } else {
+                        StorageJournalError::JournalBackendMismatch
+                    });
                 }
                 Ok(receipt)
             }
