@@ -60,11 +60,22 @@ No raw key, password, password-derived key, recovery secret, or secret-bearing d
 
 ### 3.2 Bootstrap trust rules
 
-Before authentication, the parser may use only the minimum bounded framing values needed to read the candidate envelope safely. It must not expose workspace contents, allocate from unchecked lengths, follow arbitrary offsets, or treat a parsed generation as trusted.
+The envelope is an untrusted discovery hint until the selected root has been authenticated. Before authentication, the parser may use only fixed/minimum bounded bootstrap framing and a locally enforced maximum header size. It must not expose workspace contents, allocate from unchecked lengths, follow arbitrary offsets, or treat any parsed generation, suite, flag, or locator as authoritative.
 
-After the approved authentication step, the implementation must verify that the authenticated header, manifest, and referenced records agree on workspace identity, version domains, and generation relationships. A mismatch fails closed.
+The root locator is a bounded lookup hint only. It identifies a candidate root descriptor; it does not establish that the candidate is current, committed, or authentic. The authenticated root descriptor/manifest must independently bind and validate at least:
+- workspace identity;
+- Storage format version and metadata schema version;
+- locally allowlisted crypto-suite identifier;
+- interpretation-critical flags;
+- candidate manifest/root identity and generation;
+- the root's parent/target relationship where the transaction protocol requires it;
+- the key epoch required to authenticate each referenced immutable record.
 
-The final split between unauthenticated bootstrap bytes and authenticated header payload must be specified with the AEAD/AAD contract in #76. This ADR does not prescribe a custom MAC or encryption construction.
+The candidate envelope and authenticated root descriptor must agree on every duplicated interpretation-critical value. Any mismatch, unsupported selector, unknown critical flag, missing historical key, or invalid generation/reference relationship fails closed. There is no fallback to another suite, version, root, or key epoch.
+
+This establishes authenticity of the selected candidate, not freshness. An older complete authenticated workspace image may still be replayed unless a separate trusted anti-rollback anchor is introduced; this ADR makes no such guarantee.
+
+The exact serialized root descriptor and authentication bytes, including the final AAD field order and widths, remain owned by #76 and the accepted physical schema. This ADR does not prescribe a custom MAC or encryption construction.
 
 ## 4. Generation model
 
@@ -75,7 +86,7 @@ The format must use separate names and semantics for these identifiers:
 3. **File generation:** identifies the logical revision of a file object. A partial file update may create a new file generation while reusing unchanged immutable chunk records.
 4. **Record generation:** identifies the immutable physical generation of a chunk/record. It is not rewritten merely because the logical file changes elsewhere.
 
-A manifest entry must bind each chunk reference to the exact immutable Record Generation and chunk coordinate it expects. A reader must authenticate the record against that referenced generation and context, not infer the record generation from the latest File Generation.
+A manifest entry must bind each chunk reference to the exact immutable Record Generation, chunk coordinate, and expected key_epoch it requires. A reader resolves the record through the pinned authenticated manifest/root descriptor and authenticates it using that reference's historical key epoch; it must not infer the record generation or key epoch from the latest File Generation or current workspace epoch. Missing historical key material or any epoch/reference mismatch fails closed.
 
 A record that is no longer reachable from the authenticated committed manifest/index is not a valid current file record merely because its authentication tag is valid. Old but valid ciphertext may be retained for recovery/compaction purposes, but it must not be accepted as a current reference unless an authenticated committed root explicitly references it.
 
@@ -131,15 +142,15 @@ A small root/envelope file selects immutable segment files in a sibling data dir
 
 ### 5.1 Provisional direction for review
 
-**Option B (directory-backed, immutable/copy-on-write segments) is the provisional preference**, because it aligns with immutable record generations, staged publication, partial updates, and later compaction without requiring whole-container rewrites.
+**Option B (directory-backed, immutable/copy-on-write segments) remains a provisional preference only**, because it aligns with immutable record generations, staged publication, partial updates, and later compaction without requiring whole-container rewrites. It is not a frozen physical-format decision and must not be implemented as a persistent contract yet.
 
-This is not accepted yet. Approval depends on:
-- platform-specific durable write/replace/rename and parent-directory semantics from #93;
-- a concrete crash matrix and recovery behavior from #83, #100, and #101;
-- crypto context and nonce lifecycle compatibility from #76 and #102;
-- a prototype or evidence that the chosen filesystem operations can preserve the required publication invariant on supported platforms.
+Approval depends on:
+- platform-specific durable write/replace/rename, locking, and parent-directory semantics from #93;
+- a concrete crash matrix and recovery behavior from #83/#84;
+- crypto context, per-reference key_epoch, and nonce lifecycle compatibility from #76/#78;
+- evidence that supported Windows, Linux, and macOS filesystem operations can preserve the required publication invariant under the documented failure model.
 
-If these conditions cannot be met, the team must revisit Options A or C rather than silently weakening the commit contract.
+The unresolved namespace/durability behavior is a blocker, not an implementation detail. If Option B cannot satisfy the contract on a supported platform, the team must revisit Options A or C rather than silently weakening the commit contract.
 
 ## 6. Proposed publication protocol
 
@@ -154,9 +165,15 @@ The following is a logical ordering, not a platform-independent durability claim
 7. Only after the durable commit boundary defined by #93 and the transaction protocol in #83/#101 may Storage report durable success.
 8. Retain the previous valid generation until the new generation is known recoverable and the accepted reclamation policy permits deletion.
 
-The final transaction order, journal commit record, flush barriers, rename behavior, and error mapping are not decided here. ST-23 / #93 and ST-13 / #83 own those details.
+The final transaction order, journal commit record, flush barriers, rename behavior, and error mapping are owned by #83/#84 and #93. This ADR does not claim that a filesystem rename or directory operation is durable on every platform.
 
-On any failure before publication, the previous committed generation remains authoritative. If the implementation cannot prove which generation is committed after restart, it must fail closed and preserve evidence rather than guess.
+Recovery must distinguish at least these outcomes:
+- **Proven pre-commit abort:** no durable commit decision exists; the prior committed root remains authoritative and the incomplete transaction may be safely discarded according to the journal contract.
+- **Indeterminate commit:** the commit append/flush result cannot establish whether a durable commit decision exists. The store remains unavailable for new writes until recovery resolves the journal; it must not report abort or success by guess.
+- **Durable commit, publication/checkpoint pending:** a commit decision is durable, but the new root may not yet be durably published. Readers already pinned to the prior authenticated root may continue only under the snapshot rules; recovery must replay/reconcile the durable transaction and complete or safely resolve publication before writes resume.
+- **Published/recovered commit:** the matching authenticated root and journal state satisfy the accepted durability/recovery contract; only then may the transaction be acknowledged as durable and old generations considered for reclamation.
+
+A failure after a durable journal commit is not equivalent to a pre-commit failure. The implementation must preserve the evidence needed for recovery and must never reopen for writes while a durable transaction remains unresolved.
 
 ## 7. Version and compatibility policy
 
@@ -227,18 +244,32 @@ These remain separate owner-reviewed contracts and implementation/test obligatio
 ### Cross-owner gate
 Acceptance requires explicit non-author approvals from Saleh and Ali on the exact PR head. Any unresolved objection must remain an OPEN item; an approval must not be inferred from silence, a review request, or an earlier architecture review.
 
-## 11. Open questions — intentionally not frozen
+## 11. Decision status and open questions
+
+### Semantically established by reviewed contracts (not byte-level format approval)
+- Storage format version, metadata schema version, and crypto-suite selector are independent domains.
+- Unsupported versions/suites and unknown critical flags fail closed; no silent crypto fallback is allowed.
+- The envelope locator is an untrusted bounded lookup hint, not an authority for root identity or freshness.
+- Authenticated root/manifest state must bind workspace identity, version domains, critical flags, root generation and relevant parent/target transaction relationship.
+- Each immutable record reference carries its expected Record Generation and key_epoch; reads use the pinned authenticated reference and the corresponding historical key.
+- A durable journal commit awaiting root publication is distinct from a proven abort and from an indeterminate commit. Recovery must resolve it before writes resume.
+- No anti-rollback guarantee is claimed without an external trusted anchor.
+
+These semantic constraints are not authorization to choose byte widths, numeric registry values, or a physical layout.
+
+### Open questions — intentionally not frozen
 
 1. Exact magic bytes, field widths, byte order, canonical encoding, and header length limit.
 2. Exact Storage format and metadata schema version encoding and initial values.
 3. Crypto-suite registry values and version/algorithm deprecation policy.
-4. Exact header-authentication construction and final AAD field list (ST-06 / #76).
-5. Whether workspace and manifest generation are one identifier or two.
-6. Exact root descriptor, manifest locator, and segment naming/identity scheme.
-7. Final physical layout after #93 platform durability evidence.
-8. Numeric parser and resource limits based on threat model and benchmarks.
-9. Anti-rollback anchor and clone/restore semantics; no protection is claimed until resolved.
-10. Migration compatibility matrix and whether any in-place upgrade path is permitted.
+4. Exact header/root authentication construction and final AAD fields, widths, and canonical encoding (#76).
+5. Whether workspace and manifest generation are one identifier or two, and exact parent/target generation constraints.
+6. Exact root descriptor schema, authenticated root identity, manifest locator, and segment naming/identity scheme.
+7. Final physical layout after #93 platform durability and namespace evidence.
+8. Numeric parser/resource limits based on threat-model budgets, supported workloads, and benchmarks; no arbitrary numeric ceilings are selected here.
+9. Whether an external anti-rollback anchor will be supported; absent one, rollback to an older complete authenticated image remains possible.
+10. Clone/restore policy for read-only access versus resuming writes, including fresh independent write keys and durable allocator initialization (#76/#78/#93).
+11. Migration compatibility matrix and whether any in-place upgrade path is permitted.
 
 ## 12. Implementation gate
 
