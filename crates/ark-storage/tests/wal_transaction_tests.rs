@@ -7,8 +7,8 @@ use ark_storage::journal::{
     WriterLeaseEpoch,
 };
 use ark_storage::transaction::{
-    AppendReceipt, DurableIoBarrier, DurableMarkerReceipt, JournalSink,
-    PublishedRootReceipt, TransactionEngine, TransactionState,
+    AppendReceipt, DurableIoBarrier, DurableMarkerReceipt, JournalSink, PublishedRootReceipt,
+    TransactionEngine, TransactionState,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
