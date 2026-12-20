@@ -21,6 +21,7 @@ struct MockSink {
     backend_id: JournalBackendId,
     records: Vec<WalRecord>,
     fail_append_on_call: Option<(usize, AppendFailureMode)>,
+    mismatch_receipt_on_call: Option<usize>,
     append_calls: usize,
 }
 
@@ -30,6 +31,7 @@ impl MockSink {
             backend_id,
             records: Vec::new(),
             fail_append_on_call: None,
+            mismatch_receipt_on_call: None,
             append_calls: 0,
         }
     }
@@ -61,6 +63,12 @@ impl JournalSink for MockSink {
             }
         }
         self.records.push(*record);
+        if self.mismatch_receipt_on_call == Some(self.append_calls) {
+            return Ok(AppendReceipt::new(
+                JournalBackendId::from_bytes([0x99; 16]),
+                record.journal_seq(),
+            ));
+        }
         Ok(AppendReceipt::new(self.backend_id, record.journal_seq()))
     }
 }
@@ -429,6 +437,47 @@ fn indeterminate_commit_append_enters_commit_outcome_unknown_without_abort_or_re
     assert_eq!(engine.state(), TransactionState::CommitOutcomeUnknown);
 
     // Caller must not be able to abort or retry with the same JournalSeq.
+    assert_eq!(
+        engine.abort_tx(&mut backend.sink, AbortReasonCode::CallerCancelled),
+        Err(StorageJournalError::CommitOutcomeUnknown)
+    );
+    assert_eq!(
+        engine.append_commit(&mut backend.sink, 1, JournalSeq::new(2)),
+        Err(StorageJournalError::CommitOutcomeUnknown)
+    );
+    assert_eq!(backend.sink.records.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn mismatched_successful_commit_receipt_enters_commit_outcome_unknown()
+-> Result<(), StorageJournalError> {
+    let mut engine = new_engine()?;
+    let mut backend = MockWalBackend::default();
+    // Calls 1 and 2 append TxBegin and TxOp; call 3 appends TxCommit but returns
+    // a receipt bound to a different backend, so the durable outcome is unknown.
+    backend.sink.mismatch_receipt_on_call = Some(3);
+
+    engine.begin_tx(
+        TxId::new(1)?,
+        ManifestGeneration::new(1),
+        WriterLeaseEpoch::new(1),
+    )?;
+    engine.enter_writing_data()?;
+    engine.append_op(
+        &mut backend.sink,
+        FileId::from_bytes([0x44; 16]),
+        FileGeneration::new(1),
+        TxOpKind::NamespaceRename,
+    )?;
+    engine.flush_data(&mut backend.barrier)?;
+
+    assert_eq!(
+        engine.append_commit(&mut backend.sink, 1, JournalSeq::new(2)),
+        Err(StorageJournalError::CommitOutcomeUnknown)
+    );
+    assert_eq!(engine.state(), TransactionState::CommitOutcomeUnknown);
+    assert_eq!(backend.sink.records.len(), 3);
     assert_eq!(
         engine.abort_tx(&mut backend.sink, AbortReasonCode::CallerCancelled),
         Err(StorageJournalError::CommitOutcomeUnknown)
