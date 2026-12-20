@@ -126,14 +126,40 @@ impl DurableMarkerReceipt {
 }
 
 /// Authorization token emitted only after both the checkpoint root and `CheckpointMarker` are durable.
+///
+/// The fields are private so downstream callers cannot forge or alter an authorization.
+/// This token proves only that the publication and marker barriers completed; a reclamation
+/// consumer must still apply its independent snapshot and recovery-retention rules.
+///
+/// ```compile_fail
+/// use ark_storage::transaction::CheckpointAuthorization;
+///
+/// let _forged = CheckpointAuthorization {
+///     generation: todo!(),
+///     marker_seq: todo!(),
+///     safe_reclaim_before_seq: todo!(),
+/// };
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CheckpointAuthorization {
-    /// Published and durable `ManifestGeneration`.
-    pub generation: ManifestGeneration,
-    /// Durably flushed `CheckpointMarker` sequence number.
-    pub marker_seq: JournalSeq,
-    /// Safe compaction floor authorized by this checkpoint.
-    pub safe_reclaim_before_seq: JournalSeq,
+    generation: ManifestGeneration,
+    marker_seq: JournalSeq,
+    safe_reclaim_before_seq: JournalSeq,
+}
+
+impl CheckpointAuthorization {
+    /// Returns the published and durable manifest generation.
+    #[must_use]
+    pub const fn generation(self) -> ManifestGeneration { self.generation }
+
+    /// Returns the durably flushed checkpoint marker sequence.
+    #[must_use]
+    pub const fn marker_seq(self) -> JournalSeq { self.marker_seq }
+
+    /// Returns the checkpoint's proposed safe-reclamation floor.
+    /// Consumers must additionally enforce snapshot and recovery retention.
+    #[must_use]
+    pub const fn safe_reclaim_before_seq(self) -> JournalSeq { self.safe_reclaim_before_seq }
 }
 
 /// Narrow sink abstraction for appending logical `WalRecord` entries (`ST-14.1`).
@@ -292,8 +318,10 @@ impl TransactionEngine {
         match sink.append_record(record) {
             Ok(receipt) => {
                 if receipt.backend_id() != self.backend_id || receipt.seq() != expected_seq {
-                    self.state = TransactionState::FailedClosed;
-                    return Err(StorageJournalError::JournalBackendMismatch);
+                    // The sink returned success, so bytes may already have been appended.
+                    // A malformed TxCommit receipt therefore leaves the commit outcome unknown.
+                    self.state = if is_commit { TransactionState::CommitOutcomeUnknown } else { TransactionState::FailedClosed };
+                    return Err(if is_commit { StorageJournalError::CommitOutcomeUnknown } else { StorageJournalError::JournalBackendMismatch });
                 }
                 Ok(receipt)
             }
@@ -514,7 +542,12 @@ impl TransactionEngine {
         if self.state != TransactionState::CommitAppended {
             return Err(StorageJournalError::IllegalTransition);
         }
-        self.verify_barrier(barrier)?;
+        if barrier.backend_id() != self.backend_id {
+            // TxCommit has already been appended; a barrier bound to another backend
+            // cannot establish whether that commit is durable.
+            self.state = TransactionState::CommitOutcomeUnknown;
+            return Err(StorageJournalError::CommitOutcomeUnknown);
+        }
 
         let ctx = self
             .active_tx
