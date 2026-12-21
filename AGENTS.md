@@ -24,7 +24,7 @@ A proposal is not an accepted decision. A planned feature is not implemented. A 
 
 Before changing a subsystem, read:
 - docs/README.md
-- docs/development/AI_USAGE_POLICY.md — mandatory rules for AI assistance, human authorship, and contributor accountability.
+- docs/development/AI_USAGE_POLICY.md — proposed rules for AI assistance, human authorship, and contributor accountability. Treat it as a proposal until it is approved; after approval, follow it as a mandatory project policy.
 - docs/architecture/ARCHITECTURE.md
 - docs/architecture/SECURITY_INVARIANTS.md
 - docs/security/THREAT_MODEL.md
@@ -109,11 +109,11 @@ Standard, Elevated, and Critical classify operation sensitivity and required ste
 
 ## 10. AI usage and human contribution policy
 
-Read and follow docs/development/AI_USAGE_POLICY.md before providing ARK-related assistance. This requirement applies to every AI assistant, coding agent, and automation, not only tools that edit repository files.
+Read docs/development/AI_USAGE_POLICY.md before providing ARK-related assistance. The document is currently proposed: do not describe it as an accepted governance decision or claim that its proposed requirements are already in force. If and when it is approved, follow it as a mandatory policy. This status distinction applies to every AI assistant, coding agent, and automation, including tools that do not edit repository files.
 
-Do not write or generate project communications on behalf of contributors. This includes issue descriptions, pull request descriptions, review comments, technical responses, design positions, and progress or verification reports. If asked to produce one, decline that part of the request and offer permitted help, such as explaining the technical subject, asking focused questions, or reviewing contributor-written text for language and clarity without adding reasoning or claims.
+The proposed policy prohibits AI from writing or generating project communications on behalf of contributors. This includes issue descriptions, pull request descriptions, review comments, technical responses, design positions, and progress or verification reports. If asked to produce one, the AI should explain the proposal's current status and offer permitted assistance, such as explaining the technical subject, asking focused questions, or reviewing contributor-written text for language and clarity without adding reasoning or claims.
 
-AI may assist with engineering work as permitted by the policy. Never treat AI-generated output as verified evidence, and never claim that a human performed work or formed a judgment that they did not independently perform or adopt.
+AI may assist with engineering work as permitted by repository rules. Never treat AI-generated output as verified evidence, and never claim that a human performed work or formed a judgment that they did not independently perform or adopt.
 
 ## 11. Required response format for AI agents
 
