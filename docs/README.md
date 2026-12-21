@@ -15,6 +15,7 @@ This documentation is the shared engineering baseline for human contributors and
 
 ## Contributor references
 
+- development/AI_USAGE_POLICY.md — permitted AI assistance, human authorship, and contributor accountability.
 - development/DEVELOPER_GUIDE.md — implementation status and engineering sequence.
 - development/TEAM_WORKFLOW.md — ownership and review workflow.
 - development/COMMIT_CONVENTIONS.md — commit header and retained-history rules.
