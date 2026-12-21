@@ -10,7 +10,7 @@ The current primary ownership map is:
 - **Ali / `@alieliteworks-debug` — Security Validation and Threat Model:** Threat modeling, security invariants, independent security validation, negative testing, and fuzzing evidence.
 - **Saleh / `@ZeroTrace79` — Cryptography and Key Hierarchy:** Cryptographic design and implementation, KDF, key hierarchy, and cryptography-specific contracts.
 
-These are primary accountability areas, not silos. Security validation must participate from design and implementation planning through testing and review—not only at final audit. A subsystem owner is accountable for its technical direction but does not approve their own changes.
+These are primary accountability areas, not silos. Security validation must participate from design and implementation planning through testing and review—not only at final audit. A subsystem owner is accountable for their technical direction but does not approve their own changes.
 
 ## Storage Foundation Sprint 01 ownership overlay
 
@@ -38,7 +38,9 @@ The active path-to-owner mapping is maintained in [`.github/CODEOWNERS`](../../.
 
 ## AI-assisted development
 
-AI agents may inspect, explain, draft, and implement bounded changes. They do not approve their own code, decide security policy, or replace human threat analysis. Follow [AGENTS.md](../../AGENTS.md). Every agent task ends with actual validation evidence and a residual-risk summary.
+AI agents may inspect code, explain behavior, investigate issues, suggest implementation approaches, and implement bounded engineering changes for human review. They do not approve their own code, decide security policy, or replace human threat analysis.
+
+The [AI Usage and Human Contribution Policy](AI_USAGE_POLICY.md) is currently proposed and subject to review and approval. If approved, its restrictions on AI-generated project communication and its requirements for human authorship and accountability will apply. Until then, do not describe the proposal as an accepted project-wide governance rule. Follow [AGENTS.md](../../AGENTS.md) for the current instructions to AI agents. Every agent task ends with actual validation evidence and a residual-risk summary.
 
 ## Definition of done
 
