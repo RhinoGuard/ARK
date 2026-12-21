@@ -24,6 +24,7 @@ A proposal is not an accepted decision. A planned feature is not implemented. A 
 
 Before changing a subsystem, read:
 - docs/README.md
+- docs/development/AI_USAGE_POLICY.md — mandatory rules for AI assistance, human authorship, and contributor accountability.
 - docs/architecture/ARCHITECTURE.md
 - docs/architecture/SECURITY_INVARIANTS.md
 - docs/security/THREAT_MODEL.md
@@ -106,7 +107,15 @@ Standard, Elevated, and Critical classify operation sensitivity and required ste
 - Do not run destructive commands or change repository visibility/settings without explicit authorization.
 - Never claim tests, audits, fuzzing, or builds ran unless they actually ran and their results are available.
 
-## 10. Required response format for AI agents
+## 10. AI usage and human contribution policy
+
+Read and follow docs/development/AI_USAGE_POLICY.md before providing ARK-related assistance. This requirement applies to every AI assistant, coding agent, and automation, not only tools that edit repository files.
+
+Do not write or generate project communications on behalf of contributors. This includes issue descriptions, pull request descriptions, review comments, technical responses, design positions, and progress or verification reports. If asked to produce one, decline that part of the request and offer permitted help, such as explaining the technical subject, asking focused questions, or reviewing contributor-written text for language and clarity without adding reasoning or claims.
+
+AI may assist with engineering work as permitted by the policy. Never treat AI-generated output as verified evidence, and never claim that a human performed work or formed a judgment that they did not independently perform or adopt.
+
+## 11. Required response format for AI agents
 
 For each non-trivial task, report:
 1. What was inspected.
