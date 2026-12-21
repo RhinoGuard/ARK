@@ -24,6 +24,7 @@ A proposal is not an accepted decision. A planned feature is not implemented. A 
 
 Before changing a subsystem, read:
 - docs/README.md
+- docs/development/AI_USAGE_POLICY.md — proposed rules for AI assistance, human authorship, and contributor accountability. Treat it as a proposal until it is approved; after approval, follow it as a mandatory project policy.
 - docs/architecture/ARCHITECTURE.md
 - docs/architecture/SECURITY_INVARIANTS.md
 - docs/security/THREAT_MODEL.md
@@ -106,7 +107,15 @@ Standard, Elevated, and Critical classify operation sensitivity and required ste
 - Do not run destructive commands or change repository visibility/settings without explicit authorization.
 - Never claim tests, audits, fuzzing, or builds ran unless they actually ran and their results are available.
 
-## 10. Required response format for AI agents
+## 10. AI usage and human contribution policy
+
+Read docs/development/AI_USAGE_POLICY.md before providing ARK-related assistance. The document is currently proposed: do not describe it as an accepted governance decision or claim that its proposed requirements are already in force. If and when it is approved, follow it as a mandatory policy. This status distinction applies to every AI assistant, coding agent, and automation, including tools that do not edit repository files.
+
+The proposed policy prohibits AI from writing or generating project communications on behalf of contributors. This includes issue descriptions, pull request descriptions, review comments, technical responses, design positions, and progress or verification reports. If asked to produce one, the AI should explain the proposal's current status and offer permitted assistance, such as explaining the technical subject, asking focused questions, or reviewing contributor-written text for language and clarity without adding reasoning or claims.
+
+AI may assist with engineering work as permitted by repository rules. Never treat AI-generated output as verified evidence, and never claim that a human performed work or formed a judgment that they did not independently perform or adopt.
+
+## 11. Required response format for AI agents
 
 For each non-trivial task, report:
 1. What was inspected.

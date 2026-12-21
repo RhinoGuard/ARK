@@ -6,11 +6,12 @@ This is the entry point for engineers and AI agents contributing to ARK.
 
 1. Read AGENTS.md for mandatory engineering and AI-agent rules.
 2. Read docs/README.md for the documentation map and decision status.
-3. Read docs/architecture/ARCHITECTURE.md for subsystem boundaries.
-4. Read docs/architecture/CRATE_BOUNDARIES_AND_DEPENDENCIES.md before adding a crate or dependency.
-5. Read docs/architecture/SECURITY_INVARIANTS.md and docs/security/THREAT_MODEL.md.
-6. Read the relevant subsystem specification and ADRs.
-7. Inspect current code and tests; documentation describes intent and may be ahead of implementation.
+3. Read docs/development/AI_USAGE_POLICY.md for the proposed rules on AI assistance, human authorship, and contributor accountability. Treat it as proposed until approved.
+4. Read docs/architecture/ARCHITECTURE.md for subsystem boundaries.
+5. Read docs/architecture/CRATE_BOUNDARIES_AND_DEPENDENCIES.md before adding a crate or dependency.
+6. Read docs/architecture/SECURITY_INVARIANTS.md and docs/security/THREAT_MODEL.md.
+7. Read the relevant subsystem specification and ADRs.
+8. Inspect current code and tests; documentation describes intent and may be ahead of implementation.
 
 ## Development principles
 

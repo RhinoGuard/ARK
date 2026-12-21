@@ -57,3 +57,9 @@ Do not label simulated process termination as a real power-loss test. Clearly di
 ## Security reporting
 
 Do not file public issues for exploitable vulnerabilities. Follow SECURITY.md. Never include live credentials, recovery keys, private workspace contents, or sensitive production data in issues, PRs, fixtures, or logs.
+
+## AI usage and human contribution
+
+The [AI Usage and Human Contribution Policy](docs/development/AI_USAGE_POLICY.md) is currently proposed and subject to review and approval. It must not be represented as an already accepted governance decision. If approved, it will apply to all current and future contributors and to AI tools used for ARK work.
+
+The proposed policy permits AI assistance with engineering tasks while keeping contributors responsible for understanding and verifying submitted work. It also requires contributors to formulate project communications themselves, including issues, pull request descriptions, review comments, technical responses, and progress reports. AI assistance is limited to language support on text whose substance the contributor has already written; it must not supply the underlying reasoning or produce a ready-to-submit communication on the contributor's behalf.
