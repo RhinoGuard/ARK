@@ -24,6 +24,12 @@ ARK is an early-stage security-sensitive project. Architecture and specification
 
 See [Review Governance and Code Ownership](docs/development/REVIEW_GOVERNANCE.md) for the active path ownership map, detailed review scope, main-branch Ruleset baseline, and current enforcement limitations. CODEOWNERS routes review requests; the Ruleset controls which reviews and checks block merging.
 
+## AI usage and human contribution
+
+All contributors and AI tools used for ARK work must follow [the AI Usage and Human Contribution Policy](docs/development/AI_USAGE_POLICY.md). AI may assist with engineering tasks, but contributors remain responsible for understanding and verifying submitted work.
+
+Project communication—including issues, pull request descriptions, review comments, technical responses, and progress reports—must be formulated by the contributor. AI may provide limited translation and language correction of contributor-written text, but must not generate the underlying reasoning or a ready-to-submit communication on the contributor's behalf. AI tools operating in this repository are instructed to enforce the same restriction.
+
 ## Commit history
 
 Follow docs/development/COMMIT_CONVENTIONS.md. Commit headers must use Conventional Commits, and pull-request CI checks the header format.
