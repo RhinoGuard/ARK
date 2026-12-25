@@ -5,7 +5,7 @@
 //! `ST-14` (`#84`, `#103`, `#104`), without assuming unapproved wire formats,
 //! AEAD internals, or OS-specific flush syscalls.
 
-use crate::error::{JournalAppendError, StorageJournalError};
+use crate::error::{JournalAppendError, PublicationBarrierError, StorageJournalError};
 use crate::journal::{
     AbortReasonCode, FileGeneration, FileId, JournalBackendId, JournalSeq, ManifestGeneration,
     OpIndex, TxId, TxOpKind, WalBatchLimits, WalRecord, WriterLeaseEpoch,
@@ -197,10 +197,15 @@ pub trait DurableIoBarrier {
 
     /// Durably writes, validates, flushes, and atomically publishes the checkpoint root
     /// for `generation` (`PublicationFlushBarrier`, `ST-19`).
+    ///
+    /// Implementors must return `PublicationBarrierError::NotPublished` **only** when the
+    /// replacement root is guaranteed not to have been published; any failure after publication
+    /// (such as a subsequent directory/namespace sync error) must return
+    /// `PublicationBarrierError::IndeterminatePublication`.
     fn flush_publication_barrier(
         &mut self,
         generation: ManifestGeneration,
-    ) -> Result<PublishedRootReceipt, StorageJournalError>;
+    ) -> Result<PublishedRootReceipt, PublicationBarrierError>;
 
     /// Flushes the journal through `marker_receipt` so `CheckpointMarker` is durable.
     fn flush_checkpoint_marker_barrier(
@@ -478,6 +483,9 @@ impl TransactionEngine {
     /// Executes `DataFlushBarrier` and transitions `JournaledOps` -> `DataFlushed`.
     ///
     /// On failure, transitions to `Aborted` (since `TxCommit` has not been appended).
+    /// Any `TxBegin`/`TxOp` records already written remain unterminated in the journal
+    /// without a `TxCommit`, which recovery (`ST-15`/`ST-16`) treats as uncommitted/aborted,
+    /// while `next_seq` remains monotonic so those sequences are never reused.
     pub fn flush_data(
         &mut self,
         barrier: &mut impl DurableIoBarrier,
@@ -602,7 +610,17 @@ impl TransactionEngine {
         let next_after_marker = marker_seq.checked_next()?;
 
         // Step 1: Durably publish the matching manifest/index root before emitting CheckpointMarker.
-        let root_receipt = barrier.flush_publication_barrier(self.active_committed_generation)?;
+        let root_receipt = match barrier.flush_publication_barrier(self.active_committed_generation)
+        {
+            Ok(receipt) => receipt,
+            Err(PublicationBarrierError::NotPublished(err)) => {
+                return Err(err);
+            }
+            Err(PublicationBarrierError::IndeterminatePublication(_)) => {
+                self.state = TransactionState::FailedClosed;
+                return Err(StorageJournalError::FailedClosed);
+            }
+        };
         if root_receipt.backend_id() != self.backend_id
             || root_receipt.generation() != self.active_committed_generation
         {

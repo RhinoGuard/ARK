@@ -1,6 +1,6 @@
 //! Unit and negative tests for `ST-14` WAL append and durable commit-barrier ordering.
 
-use ark_storage::error::{JournalAppendError, StorageJournalError};
+use ark_storage::error::{JournalAppendError, PublicationBarrierError, StorageJournalError};
 use ark_storage::journal::{
     AbortReasonCode, FileGeneration, FileId, JournalBackendId, JournalRecordKind, JournalSeq,
     ManifestGeneration, RecordGeneration, TxId, TxOpKind, WalBatchLimits, WalRecord,
@@ -73,12 +73,19 @@ impl JournalSink for MockSink {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PublicationFailureMode {
+    NotPublished,
+    PublishedThenIndeterminate,
+}
+
 struct MockBarrier {
     backend_id: JournalBackendId,
     barrier_log: Vec<&'static str>,
+    published_generations: Vec<ManifestGeneration>,
     fail_data_flush: bool,
     fail_journal_flush: bool,
-    fail_pub_flush: bool,
+    fail_pub_flush: Option<PublicationFailureMode>,
     fail_marker_flush: bool,
 }
 
@@ -87,9 +94,10 @@ impl MockBarrier {
         Self {
             backend_id,
             barrier_log: Vec::new(),
+            published_generations: Vec::new(),
             fail_data_flush: false,
             fail_journal_flush: false,
-            fail_pub_flush: false,
+            fail_pub_flush: None,
             fail_marker_flush: false,
         }
     }
@@ -125,12 +133,24 @@ impl DurableIoBarrier for MockBarrier {
     fn flush_publication_barrier(
         &mut self,
         generation: ManifestGeneration,
-    ) -> Result<PublishedRootReceipt, StorageJournalError> {
+    ) -> Result<PublishedRootReceipt, PublicationBarrierError> {
         self.barrier_log.push("publication_flush");
-        if self.fail_pub_flush {
-            return Err(StorageJournalError::DurabilityBarrierFailed);
+        match self.fail_pub_flush {
+            Some(PublicationFailureMode::NotPublished) => Err(
+                PublicationBarrierError::NotPublished(StorageJournalError::DurabilityBarrierFailed),
+            ),
+            Some(PublicationFailureMode::PublishedThenIndeterminate) => {
+                // Simulates atomic root swap succeeding before a directory sync fails.
+                self.published_generations.push(generation);
+                Err(PublicationBarrierError::IndeterminatePublication(
+                    StorageJournalError::DurabilityBarrierFailed,
+                ))
+            }
+            None => {
+                self.published_generations.push(generation);
+                Ok(PublishedRootReceipt::new(self.backend_id, generation))
+            }
         }
-        Ok(PublishedRootReceipt::new(self.backend_id, generation))
     }
 
     fn flush_checkpoint_marker_barrier(
@@ -330,6 +350,13 @@ fn data_flush_failure_aborts_cleanly_without_commit_record() -> Result<(), Stora
     let res = engine.flush_data(&mut backend.barrier);
     assert_eq!(res, Err(StorageJournalError::DurabilityBarrierFailed));
     assert_eq!(engine.state(), TransactionState::Aborted);
+    assert_eq!(
+        engine.active_committed_generation(),
+        ManifestGeneration::new(1)
+    );
+    // Unterminated TxBegin + TxOp remain in journal without TxCommit; next_seq stays monotonic.
+    assert_eq!(backend.sink.records.len(), 2);
+    assert_eq!(engine.next_seq(), JournalSeq::new(3));
     assert!(
         backend
             .sink
@@ -337,6 +364,22 @@ fn data_flush_failure_aborts_cleanly_without_commit_record() -> Result<(), Stora
             .iter()
             .all(|r| r.kind() != JournalRecordKind::TxCommit)
     );
+
+    // Subsequent transaction starts from seq 3 with fresh TxId and never reuses seq 1..2.
+    backend.barrier.fail_data_flush = false;
+    engine.begin_tx(
+        TxId::new(2)?,
+        ManifestGeneration::new(1),
+        WriterLeaseEpoch::new(1),
+    )?;
+    engine.enter_writing_data()?;
+    engine.append_op(
+        &mut backend.sink,
+        FileId::from_bytes([3; 16]),
+        FileGeneration::new(2),
+        TxOpKind::FileMetaUpdate { logical_len: 256 },
+    )?;
+    assert_eq!(engine.next_seq(), JournalSeq::new(5));
     Ok(())
 }
 
@@ -639,10 +682,10 @@ fn unrelated_backend_barrier_cannot_advance_committed_generation() -> Result<(),
 #[test]
 fn checkpoint_failure_between_steps_prevents_duplicate_marker_and_unsafe_reclaim()
 -> Result<(), StorageJournalError> {
-    // Step 1 failure (publication barrier fails before marker append): safe to retry once.
+    // Step 1a failure (guaranteed NotPublished before marker append): safe to retry once.
     let mut engine1 = new_engine()?;
     let mut backend1 = MockWalBackend::default();
-    backend1.barrier.fail_pub_flush = true;
+    backend1.barrier.fail_pub_flush = Some(PublicationFailureMode::NotPublished);
 
     engine1.begin_tx(
         TxId::new(1)?,
@@ -668,9 +711,10 @@ fn checkpoint_failure_between_steps_prevents_duplicate_marker_and_unsafe_reclaim
     assert_eq!(pub_err, Err(StorageJournalError::DurabilityBarrierFailed));
     assert_eq!(engine1.state(), TransactionState::CommittedDurable);
     assert_eq!(engine1.next_seq(), JournalSeq::new(4));
+    assert!(backend1.barrier.published_generations.is_empty());
     assert_eq!(backend1.sink.records.len(), 3); // No CheckpointMarker emitted yet
 
-    backend1.barrier.fail_pub_flush = false;
+    backend1.barrier.fail_pub_flush = None;
     let auth = engine1.mark_checkpointed(
         &mut backend1.sink,
         &mut backend1.barrier,
@@ -679,6 +723,49 @@ fn checkpoint_failure_between_steps_prevents_duplicate_marker_and_unsafe_reclaim
     assert_eq!(auth.marker_seq(), JournalSeq::new(4));
     assert_eq!(engine1.state(), TransactionState::Checkpointed);
     assert_eq!(backend1.sink.records.len(), 4);
+
+    // Step 1b failure (IndeterminatePublication after root published): must fail closed & block retry.
+    let mut engine_indet = new_engine()?;
+    let mut backend_indet = MockWalBackend::default();
+    backend_indet.barrier.fail_pub_flush = Some(PublicationFailureMode::PublishedThenIndeterminate);
+
+    engine_indet.begin_tx(
+        TxId::new(1)?,
+        ManifestGeneration::new(1),
+        WriterLeaseEpoch::new(1),
+    )?;
+    engine_indet.enter_writing_data()?;
+    engine_indet.append_op(
+        &mut backend_indet.sink,
+        FileId::from_bytes([14; 16]),
+        FileGeneration::new(1),
+        TxOpKind::NamespaceRename,
+    )?;
+    engine_indet.flush_data(&mut backend_indet.barrier)?;
+    engine_indet.append_commit(&mut backend_indet.sink, 1, JournalSeq::new(2))?;
+    engine_indet.flush_journal_commit(&mut backend_indet.barrier)?;
+
+    let indet_err = engine_indet.mark_checkpointed(
+        &mut backend_indet.sink,
+        &mut backend_indet.barrier,
+        JournalSeq::new(4),
+    );
+    assert_eq!(indet_err, Err(StorageJournalError::FailedClosed));
+    assert_eq!(engine_indet.state(), TransactionState::FailedClosed);
+    assert_eq!(
+        backend_indet.barrier.published_generations,
+        vec![ManifestGeneration::new(2)]
+    );
+    assert_eq!(backend_indet.sink.records.len(), 3);
+
+    backend_indet.barrier.fail_pub_flush = None;
+    let retry_indet = engine_indet.mark_checkpointed(
+        &mut backend_indet.sink,
+        &mut backend_indet.barrier,
+        JournalSeq::new(4),
+    );
+    assert_eq!(retry_indet, Err(StorageJournalError::FailedClosed));
+    assert_eq!(backend_indet.sink.records.len(), 3);
 
     // Step 3 failure (marker flush fails after CheckpointMarker append): must fail closed & block retry.
     let mut engine2 = new_engine()?;

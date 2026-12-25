@@ -46,6 +46,25 @@ impl JournalAppendError {
     }
 }
 
+/// Explicit outcome classification for `DurableIoBarrier::flush_publication_barrier` failures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PublicationBarrierError {
+    /// The barrier guarantees the new checkpoint root was not published.
+    NotPublished(StorageJournalError),
+    /// The new root may have been published before a later durability/directory step failed.
+    IndeterminatePublication(StorageJournalError),
+}
+
+impl PublicationBarrierError {
+    /// Returns the underlying `StorageJournalError` category.
+    #[must_use]
+    pub const fn kind(&self) -> StorageJournalError {
+        match self {
+            Self::NotPublished(err) | Self::IndeterminatePublication(err) => *err,
+        }
+    }
+}
+
 impl fmt::Display for StorageJournalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let msg = match self {
